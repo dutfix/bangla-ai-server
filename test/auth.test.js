@@ -63,6 +63,7 @@ const fakeFetch = async (url, opts = {}) => {
 };
 
 const mails = [];
+const deleted = [];
 function lastCode(to) {
   const m = [...mails].reverse().find((x) => x.to === to);
   return m && m.text.match(/\b(\d{6})\b/)[1];
@@ -85,6 +86,7 @@ async function makeServer(pool) {
     mailReady: () => true,
     requireSignIn: () => false,
     fetch: fakeFetch,
+    onDeleteUser: async (id) => deleted.push(id),
   });
   await auth.init(pool, `t${Date.now()}_acct`);
   assert.ok(auth.ready, auth.error);
@@ -121,6 +123,31 @@ async function makeServer(pool) {
 }
 
 function suite(label, getPool) {
+  test(`${label}: delete account`, async () => {
+    const { server, call } = await makeServer(await getPool());
+    try {
+      const email = `del.${label}.${Date.now()}@example.com`;
+      let r = await call('POST', '/v1/auth/signup', { email, password: 'longenough1', name: 'Del' });
+      assert.equal(r.status, 201, r.text);
+      const token = r.json.token;
+      const id = r.json.user.id;
+      r = await call('POST', '/v1/me/delete', { password: 'wrong-pass1' }, { token });
+      assert.equal(r.status, 401);
+      r = await call('POST', '/v1/me/delete', { password: 'longenough1' }, { token });
+      assert.equal(r.status, 200, r.text);
+      assert.ok(deleted.includes(id), 'synced data deleted too');
+      r = await call('GET', '/v1/me', undefined, { token });
+      assert.equal(r.status, 401);
+      r = await call('POST', '/v1/auth/signin', { email, password: 'longenough1' });
+      assert.notEqual(r.status, 200);
+      // The email can sign up again from scratch.
+      r = await call('POST', '/v1/auth/signup', { email, password: 'longenough2' });
+      assert.equal(r.status, 201, r.text);
+    } finally {
+      server.close();
+    }
+  });
+
   test(`${label}: email sign-up, verify, sign-in, sign-out`, async () => {
     const { server, call } = await makeServer(await getPool());
     try {

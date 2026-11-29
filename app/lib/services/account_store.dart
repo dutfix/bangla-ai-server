@@ -308,6 +308,23 @@ class AccountStore extends ChangeNotifier {
     _setUser(Account.fromJson(j['user'] as Map<String, dynamic>));
   }
 
+  /// Deletes the account for good, with everything synced to it. A password
+  /// account confirms with its password, a Google-only one with its email.
+  Future<void> deleteAccount({String password = '', String email = ''}) async {
+    await _post('/v1/me/delete', {
+      if (password.isNotEmpty) 'password': password,
+      if (email.isNotEmpty) 'email': email,
+    });
+    await _clear();
+  }
+
+  /// Signed-in calls for the other parts of the app (apps, vault, sync).
+  Future<Map<String, dynamic>> api(
+    String method,
+    String path, [
+    Map<String, dynamic>? body,
+  ]) => _send(method, path, method == 'GET' ? null : (body ?? {}));
+
   Future<void> signOut() async {
     final token = Backend.authToken;
     await _clear();
@@ -438,4 +455,25 @@ Uint8List? squareJpeg(Uint8List bytes) {
     out = img.encodeJpg(small, quality: q);
   }
   return out;
+}
+
+/// A photo for the chat: longest side 1280 px, JPEG under about 600 KB, as
+/// a data URL. Null when it is not a picture.
+String? chatPhoto(Uint8List bytes) {
+  final src = img.decodeImage(bytes);
+  if (src == null) return null;
+  var im = img.bakeOrientation(src);
+  final long = im.width > im.height ? im.width : im.height;
+  if (long > 1280) {
+    im = im.width >= im.height
+        ? img.copyResize(im, width: 1280, interpolation: img.Interpolation.average)
+        : img.copyResize(im, height: 1280, interpolation: img.Interpolation.average);
+  }
+  var q = 82;
+  var out = img.encodeJpg(im, quality: q);
+  while (out.length > 600 * 1024 && q > 35) {
+    q -= 12;
+    out = img.encodeJpg(im, quality: q);
+  }
+  return 'data:image/jpeg;base64,${base64Encode(out)}';
 }

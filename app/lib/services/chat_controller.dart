@@ -133,6 +133,39 @@ class ChatController extends ChangeNotifier implements CallSink {
     final type = e['type'];
     if (type == 'action') {
       agents?.apply(e);
+      final a = e['action'];
+      // A text the agent sent during a call: its own message in the thread.
+      if (a == 'text') {
+        final c = _current;
+        if (c != null) {
+          final idx = c.messages.indexOf(reply);
+          final m = ChatMessage(
+            role: Role.assistant,
+            text: '${e['text'] ?? ''}',
+            kind: 'call',
+          );
+          if (idx >= 0) {
+            c.messages.insert(idx, m);
+          } else {
+            c.messages.add(m);
+          }
+          store.changed(c);
+          notifyListeners();
+        }
+        return;
+      }
+      if (a == 'image' || a == 'artifact' || a == 'approval' || a == 'code_run') {
+        final card = Map<String, dynamic>.from(e)..remove('type');
+        // A page or document is kept in Files; the card only points to it.
+        if (a == 'artifact') {
+          final content = '${card['content'] ?? ''}';
+          card['content'] = content.length > 400
+              ? content.substring(0, 400)
+              : content;
+        }
+        reply.cards.add(card);
+        notifyListeners();
+      }
       return;
     }
     if (type != 'tool') return;
@@ -157,9 +190,9 @@ class ChatController extends ChangeNotifier implements CallSink {
   }
 
   /// Sends a new user message and streams the reply.
-  Future<void> send(String text) async {
+  Future<void> send(String text, {List<String> images = const []}) async {
     final t = text.trim();
-    if (t.isEmpty || generating) return;
+    if ((t.isEmpty && images.isEmpty) || generating) return;
     if (!settings.isConfigured) {
       notice = L10n.current.needApiKey;
       notifyListeners();
@@ -167,10 +200,32 @@ class ChatController extends ChangeNotifier implements CallSink {
     }
     notice = null;
     final c = _ensureConversation();
-    c.messages.add(ChatMessage(role: Role.user, text: t));
-    if (!c.titled && c.messages.length == 1) c.title = provisionalTitle(t);
+    c.messages.add(ChatMessage(role: Role.user, text: t, images: images));
+    if (!c.titled && c.messages.length == 1) {
+      c.title = provisionalTitle(t.isEmpty ? '📷' : t);
+    }
     store.changed(c);
     await _reply(c);
+  }
+
+  /// Puts a message an agent sent on its own (or a text from a call) into
+  /// that agent's newest thread, or a new one.
+  void receive(String agentId, String text, {String kind = 'proactive'}) {
+    final t = text.trim();
+    if (t.isEmpty) return;
+    Conversation? c = _current != null && _current!.agent == agentId
+        ? _current
+        : store.conversations.where((x) => x.agent == agentId).firstOrNull;
+    if (c == null) {
+      c = store.create();
+      c.agent = agentId;
+      c.title = provisionalTitle(t);
+    }
+    c.messages.add(
+      ChatMessage(role: Role.assistant, text: t, agent: agentId, kind: kind),
+    );
+    store.changed(c);
+    notifyListeners();
   }
 
   /// Throws away [reply] (and anything after it) and asks again.
@@ -232,6 +287,7 @@ class ChatController extends ChangeNotifier implements CallSink {
         [..._systemMessages(), ...history],
         agent: agents == null ? null : agentById(c.agent).id,
         context: _context(c),
+        images: _lastImages(c.messages),
         onEvent: (e) {
           if (gen == _gen) _onEvent(e, reply);
         },
@@ -266,15 +322,37 @@ class ChatController extends ChangeNotifier implements CallSink {
 
   /// The messages to send: failed replies are left out, and so is a user
   /// message whose reply failed (it is still the last one).
+  static List<String> _lastImages(List<ChatMessage> m) {
+    for (var i = m.length - 1; i >= 0; i--) {
+      if (m[i].isUser) return m[i].images;
+    }
+    return const [];
+  }
+
   static List<Map<String, String>> _history(
     List<ChatMessage> messages, {
     int limit = 40,
   }) {
     final out = <Map<String, String>>[];
     for (final m in messages) {
-      if (m.error != null || (m.text.trim().isEmpty && !m.isUser)) continue;
+      if (m.error != null ||
+          (m.text.trim().isEmpty && !m.isUser && m.cards.isEmpty)) {
+        continue;
+      }
       final role = m.isUser ? 'user' : 'assistant';
-      final text = m.stopped && !m.isUser ? '${m.text} ...' : m.text;
+      var text = m.stopped && !m.isUser ? '${m.text} ...' : m.text;
+      if (m.isUser && m.images.isNotEmpty && text.trim().isEmpty) {
+        text = '[photo]';
+      }
+      for (final card in m.cards) {
+        if (card['action'] == 'artifact') {
+          text += '\n[made ${card['kind']} "${card['title']}" (id ${card['id']})]';
+        } else if (card['action'] == 'image') {
+          text += '\n[made a picture: ${card['prompt']}]';
+        } else if (card['action'] == 'approval') {
+          text += '\n[card: ${(card['card'] as Map?)?['title']}, ${card['status'] ?? 'pending'}]';
+        }
+      }
       if (out.isNotEmpty && out.last['role'] == role) {
         // Two in a row (after a failed reply): merge so roles alternate.
         out.last['content'] = '${out.last['content']}\n\n$text';

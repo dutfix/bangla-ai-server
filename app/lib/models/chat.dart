@@ -56,9 +56,15 @@ class ChatMessage {
     this.stopped = false,
     this.model,
     List<ToolStep>? tools,
+    List<String>? images,
+    List<Map<String, dynamic>>? cards,
+    this.agent,
+    this.kind,
   }) : id = id ?? newId(),
        at = at ?? DateTime.now(),
-       tools = tools ?? [];
+       tools = tools ?? [],
+       images = images ?? [],
+       cards = cards ?? [];
 
   final String id;
   final Role role;
@@ -80,6 +86,22 @@ class ChatMessage {
   /// Tools the agent used for this reply, in order.
   final List<ToolStep> tools;
 
+  /// Photos the user sent with this message (data URLs, already shrunk).
+  final List<String> images;
+
+  /// What shows under a reply as cards: pictures the agent made ('image'),
+  /// files and pages ('artifact'), approval cards ('approval'), code runs
+  /// ('code_run'), voice notes ('voice_note').
+  final List<Map<String, dynamic>> cards;
+
+  /// The agent that wrote it, when it is not the thread's own (a message
+  /// it sent on its own carries it too).
+  String? agent;
+
+  /// 'proactive' for a message the agent sent on its own, 'call' for a text
+  /// sent during a call.
+  String? kind;
+
   bool get isUser => role == Role.user;
 
   Map<String, dynamic> toJson() => {
@@ -92,6 +114,10 @@ class ChatMessage {
     if (stopped) 'stopped': true,
     if (model != null) 'model': model,
     if (tools.isNotEmpty) 'tools': tools.map((t) => t.toJson()).toList(),
+    if (images.isNotEmpty) 'images': images,
+    if (cards.isNotEmpty) 'cards': cards,
+    if (agent != null) 'agent': agent,
+    if (kind != null) 'kind': kind,
   };
 
   factory ChatMessage.fromJson(Map<String, dynamic> j) => ChatMessage(
@@ -107,6 +133,13 @@ class ChatMessage {
         .whereType<Map>()
         .map((t) => ToolStep.fromJson(t.cast<String, dynamic>()))
         .toList(),
+    images: (j['images'] as List? ?? []).whereType<String>().toList(),
+    cards: (j['cards'] as List? ?? [])
+        .whereType<Map>()
+        .map((c) => c.cast<String, dynamic>())
+        .toList(),
+    agent: j['agent'] as String?,
+    kind: j['kind'] as String?,
   );
 }
 

@@ -50,6 +50,7 @@ class LlmClient {
     String? agent,
     Map<String, Object?>? context,
     void Function(Map<String, Object?> event)? onEvent,
+    List<String> images = const [],
   }) async* {
     _checkEnabled();
     final client = _newClient();
@@ -64,6 +65,7 @@ class LlmClient {
         call: call,
         agent: agent,
         context: context,
+        images: images,
       );
       if (res.statusCode != 200) {
         final body = await res.stream.bytesToString();
@@ -130,14 +132,25 @@ class LlmClient {
     bool call = false,
     String? agent,
     Map<String, Object?>? context,
+    List<String> images = const [],
   }) async {
+    // Photos ride on the newest user message.
+    final List<Map<String, Object>> withImages = [
+      for (var i = 0; i < messages.length; i++)
+        if (images.isNotEmpty &&
+            i == messages.length - 1 &&
+            messages[i]['role'] == 'user')
+          {...messages[i], 'images': images}
+        else
+          messages[i],
+    ];
     // A call turn: the server picks a fast model, keeps replies short and
     // adds the call style.
     http.Request build() => http.Request('POST', _url)
       ..headers.addAll(_headers)
       ..body = jsonEncode({
         'model': model ?? settings.model,
-        'messages': messages,
+        'messages': withImages,
         'stream': stream,
         if (call) 'call': true,
         'agent': ?agent,

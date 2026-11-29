@@ -25,6 +25,8 @@ const web = require('./web');
 const agents = require('./agents');
 const { makeTasks } = require('./tasks');
 const { createAuth } = require('./auth');
+const { createUserData } = require('./userdata');
+const { createApps } = require('./apps');
 
 const env = process.env;
 const PORT = Number(env.PORT || 10000);
@@ -75,7 +77,7 @@ const CONFIG_TABLE = /^[a-z_][a-z0-9_]{0,62}$/.test(env.CONFIG_TABLE || '')
   : 'bangla_ai_config';
 
 const LIMITS = {
-  bodyBytes: 512 * 1024,
+  bodyBytes: 5 * 1024 * 1024, // photos in chat, and a signed-in user's sync
   messages: 60,
   messageChars: 16000,
   upstreamTimeoutMs: 120000,
@@ -399,6 +401,23 @@ async function loadSecrets() {
   }
 }
 
+// Web Push keys: made once and kept with the other server secrets.
+let VAPID = null;
+async function vapidKeys() {
+  if (VAPID) return VAPID;
+  if (env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY) {
+    VAPID = { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY, subject: env.VAPID_SUBJECT };
+    return VAPID;
+  }
+  const sec = (await store.loadSecrets()) || {};
+  if (sec.vapid && sec.vapid.publicKey && sec.vapid.privateKey) return (VAPID = sec.vapid);
+  const keys = require('web-push').generateVAPIDKeys();
+  const v = { publicKey: keys.publicKey, privateKey: keys.privateKey, subject: `mailto:${ADMIN_EMAIL || 'admin@banglaai.cloud'}` };
+  await store.saveSecrets({ ...sec, vapid: v });
+  console.log('Web Push keys created.');
+  return (VAPID = v);
+}
+
 async function setupMailer(req, res) {
   const token = String(req.headers['x-setup-token'] || '');
   const hash = crypto.createHash('sha256').update(token).digest('hex');
@@ -715,6 +734,49 @@ const auth = createAuth({
   },
   mailReady: () => Boolean(RESEND_API_KEY),
   requireSignIn: () => Boolean(config && config.requireSignIn),
+  onDeleteUser: async (userId) => {
+    await userData.deleteUser(userId);
+    await apps.deleteUser(userId).catch(() => {});
+  },
+});
+
+// Connected Google apps, approval cards and the vault.
+const apps = createApps({ env, secret: TOKEN_SECRET, bad, send, readJson, auth });
+
+// What a signed-in user keeps across devices, push, server-side reminders
+// and routines, and proactive messages.
+const userData = createUserData({
+  bad,
+  send,
+  readJson,
+  auth,
+  vapid: () => vapidKeys(),
+  deviceOf: (req) => deviceOf(req) || '',
+  startTask: (o) => taskEngine().start(o),
+  proactive: async ({ agent, memory, now }) => {
+    const a = agents.agentOf(agent) || agents.AGENTS[0];
+    if (!config.baseUrl || !config.apiKey) return '';
+    const r = await callOmniRoute(
+      config,
+      {
+        model: config.defaultModel,
+        stream: false,
+        max_tokens: 300,
+        messages: [
+          {
+            role: 'system',
+            content: `${a.persona || ''}\nYou are ${a.name}, an agent in the Bangla AI app. Write ONE short, warm message (at most two sentences, in Bangla) to start a conversation with the user, based on what you remember about them. It must be useful or kind, never pushy, never mention that you are an AI, never ask for personal data. If nothing fits, answer exactly SKIP. Now: ${now}.`,
+          },
+          { role: 'user', content: `What you remember:\n- ${memory.join('\n- ')}` },
+        ],
+      },
+      AbortSignal.timeout(30000),
+    );
+    if (!r.ok) return '';
+    const j = await r.json().catch(() => ({}));
+    const text = String((((j.choices || [])[0] || {}).message || {}).content || '').trim();
+    return /^SKIP\b/i.test(text) ? '' : text;
+  },
 });
 
 /** When the admin requires accounts, chat and voice need a signed-in user. */
@@ -725,14 +787,24 @@ async function requireUserIfNeeded(req) {
 }
 
 /** Validates chat messages from the app. */
+const IMAGE_RE = /^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+/=]+$/;
+
+/** Messages from an app. A user message may carry up to 3 photos as
+ * `images: [dataUrl]` (each under 1.5 MB); only the newest message keeps its
+ * photos, earlier ones say a photo was there. */
 function cleanMessages(list) {
   if (!Array.isArray(list) || !list.length) throw bad('messages must be a non-empty list.');
   if (list.length > LIMITS.messages) list = list.slice(-LIMITS.messages);
-  return list.map((m) => {
+  const last = list.length - 1;
+  return list.map((m, i) => {
     if (!m || !['system', 'user', 'assistant'].includes(m.role) || typeof m.content !== 'string') {
       throw bad('Each message needs a role (system, user, assistant) and text content.');
     }
-    return { role: m.role, content: m.content.slice(0, LIMITS.messageChars) };
+    const text = m.content.slice(0, LIMITS.messageChars);
+    const imgs = m.role === 'user' && Array.isArray(m.images) ? m.images.filter((x) => typeof x === 'string' && x.length < 2e6 && IMAGE_RE.test(x)).slice(0, 3) : [];
+    if (!imgs.length) return { role: m.role, content: text };
+    if (i !== last) return { role: m.role, content: `${text}\n[${imgs.length} photo(s) were shared here]` };
+    return { role: m.role, content: [{ type: 'text', text: text || 'What is in this photo?' }, ...imgs.map((url) => ({ type: 'image_url', image_url: { url } }))] };
   });
 }
 
@@ -1129,6 +1201,7 @@ function agentSystem(cfg, agent, ctx, appLines, { call = false, background = fal
 let tasks = null;
 function taskEngine() {
   return (tasks ||= makeTasks({
+    onFinish: (t) => userData.taskFinished(t),
     run: async (t, { signal, onStep }) => {
       const agent = agents.agentOf(t.agent) || agents.AGENTS[0];
       const ctx = agents.cleanContext(t.ctx || {});
@@ -1152,7 +1225,15 @@ function taskEngine() {
             if (e.type === 'tool' && e.phase === 'start') onStep({ tool: e.name, detail: e.detail });
           },
         },
-        env: { ctx, agent, ip: `task:${t.id}`, background: true },
+        env: {
+          ctx,
+          agent,
+          ip: `task:${t.id}`,
+          background: true,
+          userId: t.owner && t.owner.userId,
+          extraTools: t.owner && t.owner.userId ? apps.toolsFor(await apps.connectedServices(t.owner.userId)).filter((x) => !/_send$|_create$/.test(x.function.name)) : [],
+          appTool: (name, args, env) => apps.runTool(name, args, env),
+        },
         deps: { callOmniRoute, upstreamError },
       });
       // The report is the last answer, without the "let me check" lines.
@@ -1164,6 +1245,7 @@ function taskEngine() {
 async function agentChat(req, res, body, cfg, started) {
   const agent = agents.agentOf(body.agent);
   if (!agent) throw bad('Unknown agent.');
+  const user = await auth.userOf(req).catch(() => null);
   const call = body.call === true;
   const ctx = agents.cleanContext(body.context);
   let app = cleanMessages(body.messages);
@@ -1246,7 +1328,11 @@ async function agentChat(req, res, body, cfg, started) {
         agent,
         ip: clientIp(req),
         background: false,
-        startTask: (o) => taskEngine().start(o),
+        call,
+        userId: user ? user.id : null,
+        extraTools: user ? apps.toolsFor(await apps.connectedServices(user.id)) : [],
+        appTool: (name, args, env) => apps.runTool(name, args, env),
+        startTask: (o) => taskEngine().start({ ...o, owner: user ? { userId: user.id } : deviceOf(req) ? { device: deviceOf(req) } : null }),
       },
       deps: { callOmniRoute, upstreamError },
     });
@@ -1284,7 +1370,21 @@ async function startTaskRoute(req, res) {
   const goal = typeof body.goal === 'string' ? body.goal.trim().slice(0, 4000) : '';
   if (!goal) throw bad('A task needs a goal.');
   const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim().slice(0, 120) : goal.slice(0, 60);
-  const t = await taskEngine().start({ agent: agent.id, title, goal, ctx: agents.cleanContext(body.context), ip: clientIp(req) });
+  const user = await auth.userOf(req).catch(() => null);
+  const device = deviceOf(req);
+  const t = await taskEngine().start({
+    agent: agent.id,
+    title,
+    goal,
+    ctx: agents.cleanContext(body.context),
+    ip: clientIp(req),
+    owner: user ? { userId: user.id } : device ? { device } : null,
+  });
+  if (user) {
+    await userData
+      .putTaskItem(user.id, { id: t.id, token: t.token, title: t.title, agent: agent.id, goal, status: 'queued', created: Date.now() })
+      .catch(() => {});
+  }
   noteDevice(req);
   return send(res, 200, { task: { id: t.id, token: t.token, title: t.title, agent: agent.id, status: 'queued' } });
 }
@@ -1517,6 +1617,8 @@ async function route(req, res) {
     if (tm && m === 'POST') return cancelTaskRoute(req, res, tm[1]);
   }
   if ((p.startsWith('/v1/') || p.startsWith('/auth/')) && (await auth.route(req, res, p, m, url))) return;
+  if ((p.startsWith('/v1/') || p.startsWith('/s/')) && (await userData.route(req, res, p, m))) return;
+  if ((p.startsWith('/v1/apps') || p.startsWith('/apps/')) && (await apps.route(req, res, p, m, url))) return;
   if (p === '/v1/tts' && m === 'POST') return tts(req, res);
 
   if (p === '/admin/setup-mailer' && m === 'POST') return setupMailer(req, res);
@@ -1591,6 +1693,8 @@ function handler(req, res) {
 async function initAccounts() {
   const pool = store && store.kind === 'postgres' ? store.pool : null;
   await auth.init(pool, `${CONFIG_TABLE}_acct`);
+  await userData.init(pool, `${CONFIG_TABLE}_acct`);
+  await apps.init(pool, `${CONFIG_TABLE}_acct`);
 }
 
 async function start({ port = PORT } = {}) {
@@ -1609,14 +1713,21 @@ async function start({ port = PORT } = {}) {
       if (storeOk) return clearInterval(retry);
       await loadConfig();
       await loadUsage();
-      if (!auth.ready) await initAccounts();
+      if (!auth.ready || !userData.ready) await initAccounts();
     }, 15000);
     retry.unref();
   }
   // Save the usage counters every minute, and before Render stops the server.
   const saver = setInterval(saveUsage, 60000);
   saver.unref();
-  server.on('close', () => clearInterval(saver));
+  // Run due reminders and routines every minute while awake. An outside
+  // schedule (GitHub Actions) calls /v1/cron/tick to wake the server.
+  const clock = setInterval(() => userData.tick().catch((e) => console.error(`Tick failed: ${e.message}`)), 60000);
+  clock.unref();
+  server.on('close', () => {
+    clearInterval(saver);
+    clearInterval(clock);
+  });
   console.log(`Bangla AI server on :${server.address().port} (store: ${store.kind}, ok: ${storeOk})`);
   return server;
 }

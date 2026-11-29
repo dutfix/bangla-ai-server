@@ -14,7 +14,7 @@
  */
 'use strict';
 
-const CACHE = 'bangla-ai-shell-v1';
+const CACHE = 'bangla-ai-shell-v2';
 
 // Small core of the shell. The rest (engine, fonts, assets) is added from the
 // page after it loads, or the first time it is fetched while this worker runs.
@@ -147,4 +147,43 @@ self.addEventListener('fetch', (event) => {
       }
     })(),
   );
+});
+
+// ---------------------------------------------------------------- push
+// Reminders, finished background tasks and agent messages arrive as Web Push.
+// When the app is open and in front, it shows them itself; otherwise this
+// shows a notification, and tapping it opens (or focuses) the app.
+self.addEventListener('push', (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (_) { data = { body: event.data && event.data.text() }; }
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const front = wins.find((w) => w.visibilityState === 'visible' && w.focused);
+    for (const w of wins) w.postMessage({ type: 'bangla-push', data });
+    if (front && data.kind !== 'reminder') return;
+    await self.registration.showNotification(data.title || 'Bangla AI', {
+      body: data.body || '',
+      tag: data.tag || undefined,
+      renotify: Boolean(data.tag),
+      icon: '/icons/Icon-192.png',
+      badge: '/icons/Icon-maskable-192.png',
+      data: { url: data.url || '/' },
+      vibrate: [120, 60, 120],
+    });
+  })());
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const url = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href;
+  event.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const w of wins) {
+      if (new URL(w.url).origin === self.location.origin) {
+        w.postMessage({ type: 'bangla-open', url });
+        return w.focus();
+      }
+    }
+    return self.clients.openWindow(url);
+  })());
 });

@@ -139,6 +139,12 @@ void main() {
           await tester.tap(edit.first, warnIfMissed: false);
           await settle(tester);
         }
+        // An edit button scrolled under the top bar can land the tap on the
+        // agent's name, which opens its page: come back to the chat.
+        if (find.byType(Composer).hitTestable().evaluate().isEmpty) {
+          tester.state<NavigatorState>(find.byType(Navigator).first).popUntil((r) => r.isFirst);
+          await settle(tester);
+        }
 
         // A reply streaming in.
         sv.chat.newChat();

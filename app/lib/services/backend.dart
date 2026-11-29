@@ -34,6 +34,31 @@ abstract final class Backend {
 
   static Map<String, String> get authHeaders =>
       authToken.isEmpty ? const {} : {'Authorization': 'Bearer $authToken'};
+
+  /// POSTs JSON and returns the JSON answer; throws on an error status.
+  static Future<Map<String, dynamic>> postJson(
+    String path,
+    Map<String, dynamic> body, {
+    String device = '',
+  }) async {
+    final r = await http
+        .post(
+          uri(path),
+          headers: {
+            'Content-Type': 'application/json',
+            if (device.isNotEmpty) 'X-Device': device,
+            ...authHeaders,
+          },
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 30));
+    final j = jsonDecode(utf8.decode(r.bodyBytes));
+    if (r.statusCode >= 300) {
+      final e = j is Map ? j['error'] : null;
+      throw Exception(e is Map ? e['message'] : 'HTTP ${r.statusCode}');
+    }
+    return (j as Map).cast<String, dynamic>();
+  }
 }
 
 /// The server is asleep or unreachable.

@@ -6,6 +6,7 @@ import '../models/chat.dart';
 import '../theme/hero_icons.dart';
 import '../theme/tokens.dart';
 import 'agent_widgets.dart';
+import 'chat_cards.dart';
 import 'components.dart';
 import 'markdown_view.dart';
 
@@ -240,21 +241,29 @@ class _MessageTileState extends State<MessageTile> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (m.viaVoice) _voiceTag(context),
+          if (m.kind == 'proactive' || m.kind == 'call')
+            Padding(
+              padding: const EdgeInsets.only(bottom: 4, left: 4),
+              child: Text(
+                m.kind == 'call'
+                    ? tr(context, 'কলের মধ্যে পাঠানো', 'Sent during the call')
+                    : tr(context, 'নিজে থেকে পাঠানো', 'Sent on its own'),
+                style: t.labelSmall?.copyWith(color: s.onSurfaceVariant),
+              ),
+            ),
           if (m.tools.isNotEmpty) ToolStepsView(steps: m.tools),
           if (waiting)
-            const Padding(
-              padding: EdgeInsets.only(top: 4, bottom: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AssistantAvatar(size: 26),
-                  SizedBox(width: Space.ml),
-                  TypingDots(),
-                ],
+            const _AgentBubble(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 6),
+                child: TypingDots(),
               ),
             )
           else if (m.text.isNotEmpty)
-            MarkdownView(data: m.text, selectable: done, live: !done),
+            _AgentBubble(
+              child: MarkdownView(data: m.text, selectable: done, live: !done),
+            ),
+          if (m.cards.isNotEmpty) MessageCards(cards: m.cards),
           if (m.error != null) ...[
             const SizedBox(height: Space.sm),
             _errorBox(context),
@@ -369,6 +378,36 @@ class _MessageTileState extends State<MessageTile> {
 }
 
 /// The AI's mark: the Bangla AI tiger logo in a circle.
+/// The agent's side of the thread: a soft bubble on the left, like a
+/// messaging app, at most 85% of the width.
+class _AgentBubble extends StatelessWidget {
+  const _AgentBubble({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Theme.of(context).colorScheme;
+    return LayoutBuilder(
+      builder: (context, box) => ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: box.maxWidth * 0.85),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          decoration: BoxDecoration(
+            color: s.surfaceContainerHigh,
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(20),
+              topRight: Radius.circular(20),
+              bottomRight: Radius.circular(20),
+              bottomLeft: Radius.circular(6),
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
 class AssistantAvatar extends StatelessWidget {
   const AssistantAvatar({super.key, this.size = 30});
   final double size;

@@ -272,3 +272,55 @@
     state: function () { return { standalone: standalone(), quiet: !!quiet(), ios: isIOS, prompt: !!deferred }; },
   };
 })();
+
+// ---------------------------------------------------------------- push
+// Called from the Flutter app: banglaPush.subscribe(publicKey) -> JSON string
+// of the subscription, or '' when the browser cannot or the user said no.
+(function () {
+  function keyBytes(b64) {
+    var pad = '='.repeat((4 - (b64.length % 4)) % 4);
+    var raw = atob((b64 + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    var out = new Uint8Array(raw.length);
+    for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+    return out;
+  }
+  var listeners = [];
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('message', function (e) {
+      var d = e.data || {};
+      if (d.type === 'bangla-push' || d.type === 'bangla-open') {
+        var s = JSON.stringify(d);
+        listeners.forEach(function (f) { try { f(s); } catch (_) {} });
+      }
+    });
+  }
+  window.banglaPush = {
+    supported: function () {
+      return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    },
+    permission: function () { return 'Notification' in window ? Notification.permission : 'unsupported'; },
+    subscribe: function (publicKey) {
+      if (!window.banglaPush.supported()) return Promise.resolve('');
+      return Notification.requestPermission().then(function (p) {
+        if (p !== 'granted') return '';
+        return navigator.serviceWorker.ready.then(function (reg) {
+          return reg.pushManager.getSubscription().then(function (old) {
+            return old || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
+          });
+        }).then(function (sub) { return sub ? JSON.stringify(sub.toJSON()) : ''; });
+      }).catch(function (e) { console.warn('Push not available:', e); return ''; });
+    },
+    current: function () {
+      if (!window.banglaPush.supported()) return Promise.resolve('');
+      return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); })
+        .then(function (sub) { return sub ? JSON.stringify(sub.toJSON()) : ''; }).catch(function () { return ''; });
+    },
+    unsubscribe: function () {
+      if (!window.banglaPush.supported()) return Promise.resolve('');
+      return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.getSubscription(); })
+        .then(function (sub) { if (!sub) return ''; var ep = sub.endpoint; return sub.unsubscribe().then(function () { return ep; }); })
+        .catch(function () { return ''; });
+    },
+    listen: function (f) { listeners.push(f); },
+  };
+})();

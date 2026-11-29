@@ -1,0 +1,13 @@
+# Wakes the server every 10 minutes so reminders, routines and agent
+# messages go out on time even while Render's free plan sleeps.
+name: tick
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - run: curl -fsS -m 120 --retry 2 https://ai.banglaai.cloud/v1/cron/tick || true

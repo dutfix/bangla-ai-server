@@ -50,6 +50,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Bangla first, English after, like the rest of the server's user messages.
 const MSG = {
+  deleteConfirm: 'নিশ্চিত করতে আপনার অ্যাকাউন্টের ইমেইলটি লিখুন। Type your account email to confirm.',
   badEmail: 'সঠিক ইমেইল ঠিকানা লিখুন। Enter a valid email address.',
   shortPassword: `পাসওয়ার্ড অন্তত ${PASSWORD_MIN} অক্ষরের হতে হবে। The password needs at least ${PASSWORD_MIN} characters.`,
   longPassword: 'পাসওয়ার্ডটি অনেক লম্বা। The password is too long.',
@@ -315,6 +316,12 @@ class PgUserStore {
     if (!row || !row.avatar) return null;
     return { body: row.avatar, type: row.avatar_type, ver: Number(row.avatar_ver) };
   }
+  async deleteUser(id) {
+    // Sessions go with the user (ON DELETE CASCADE); codes are keyed by email.
+    const r = await this.pool.query(`DELETE FROM ${this.t.users} WHERE id = $1 RETURNING email`, [id]);
+    if (r.rows[0]) await this.pool.query(`DELETE FROM ${this.t.codes} WHERE email = $1`, [r.rows[0].email]).catch(() => {});
+    return r.rowCount > 0;
+  }
   async countUsers() {
     const r = await this.pool.query(
       `SELECT count(*)::int AS total, count(*) FILTER (WHERE created_at > now() - interval '7 days')::int AS week,
@@ -440,6 +447,12 @@ class MemoryUserStore {
     const u = this.users.get(id);
     const body = this.avatars.get(id);
     return u && body ? { body, type: u.avatarType, ver: u.avatarVer } : null;
+  }
+  async deleteUser(id) {
+    const had = this.users.delete(id);
+    this.avatars.delete(id);
+    for (const [h, x] of this.sessions) if (x.userId === id) this.sessions.delete(h);
+    return had;
   }
   async countUsers() {
     const now = Date.now();
@@ -838,6 +851,26 @@ function createAuth(o) {
     return send(res, 200, { token, user: view(next) });
   }
 
+  // ------------------------------------------------ delete account
+
+  /** Deletes the account for good: profile, picture, sessions, and (through
+   * o.onDeleteUser) everything synced to it. A password account confirms
+   * with its password; a Google-only account confirms with its email. */
+  async function deleteAccount(req, res) {
+    const { user } = await requireUser(req);
+    const body = await readJson(req);
+    limit(`delete:${user.id}`, 10, 3600e3);
+    if (user.passwordHash) {
+      if (!(await checkPassword(body.password, user.passwordHash))) throw err(MSG.wrongCurrent, 401, 'wrong_password');
+    } else if (normEmail(body.email) !== user.email) {
+      throw err(MSG.deleteConfirm, 400, 'confirm_email');
+    }
+    if (o.onDeleteUser) await o.onDeleteUser(user.id);
+    await store.deleteUser(user.id);
+    forget(user.id);
+    return send(res, 200, { deleted: true });
+  }
+
   // ------------------------------------------------ profile
 
   async function me(req, res) {
@@ -1171,6 +1204,7 @@ function createAuth(o) {
       '/v1/auth/google/exchange': googleExchange,
       '/v1/me/avatar': setAvatar,
       '/v1/me/avatar/remove': removeAvatar,
+      '/v1/me/delete': deleteAccount,
     };
     const h = handlers[p];
     if (!h) return false;
@@ -1192,6 +1226,7 @@ function createAuth(o) {
     route,
     options,
     userOf,
+    requireUser,
     stats,
     get ready() {
       return ready;

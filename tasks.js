@@ -80,7 +80,7 @@ class FileTasks {
  * makeTasks({ run }) where run(task, { onStep, signal }) does the work and
  * resolves the result text.
  */
-function makeTasks({ run }) {
+function makeTasks({ run, onFinish }) {
   const store = env.DATABASE_URL
     ? new PgTasks(env.DATABASE_URL)
     : new FileTasks(env.TASKS_FILE || path.join(path.dirname(env.CONFIG_FILE || path.join(__dirname, 'data', 'config.json')), 'tasks.json'));
@@ -145,11 +145,16 @@ function makeTasks({ run }) {
       t.finishedAt = new Date().toISOString();
       live.delete(t.id);
       await save(t);
+      if (onFinish && t.status !== 'cancelled') {
+        Promise.resolve()
+          .then(() => onFinish(t))
+          .catch((e) => console.error(`Task ${t.id} finish hook: ${e.message}`));
+      }
     }
   }
 
   /** Starts a task. Resolves { id, token, title }. */
-  async function start({ agent, title, goal, ctx, ip }) {
+  async function start({ agent, title, goal, ctx, ip, owner }) {
     await init();
     const now = Date.now();
     const recent = (ipStarts.get(ip) || []).filter((x) => now - x < 3600e3);
@@ -172,6 +177,7 @@ function makeTasks({ run }) {
       result: '',
       error: '',
       createdAt: new Date().toISOString(),
+      owner: owner && (owner.userId || owner.device) ? { userId: owner.userId || undefined, device: owner.device || undefined } : undefined,
     };
     live.set(id, t);
     await save(t);

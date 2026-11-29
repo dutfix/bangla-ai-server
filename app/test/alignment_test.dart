@@ -139,7 +139,7 @@ void main() {
 
           // Short reply: starts at the left edge.
           final r = tester.getRect(find.text(sr));
-          expect((r.left - (colLeft + 18)).abs(), lessThan(2), reason: '$r');
+          expect((r.left - (colLeft + 18 + 14)).abs(), lessThan(2), reason: '$r');
           expect(r.right, lessThan(colLeft + column / 2 + 40));
 
           // The "voice call" tag of a spoken message sits on its side too.
@@ -172,7 +172,7 @@ void main() {
           );
           await settle(tester);
           final lr = tester.getRect(longR.first);
-          expect((lr.left - (colLeft + 18)).abs(), lessThan(2), reason: '$lr');
+          expect((lr.left - (colLeft + 18 + 14)).abs(), lessThan(2), reason: '$lr');
 
           await tester.pumpWidget(const SizedBox());
           await tester.pump(const Duration(seconds: 3));

@@ -34,6 +34,7 @@ class FakeLlm extends LlmClient {
     String? agent,
     Map<String, Object?>? context,
     void Function(Map<String, Object?> event)? onEvent,
+    List<String> images = const [],
   }) async* {
     asked.add(messages);
     askedAgent.add(agent);

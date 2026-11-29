@@ -49,6 +49,7 @@ class NoteItem {
     required this.title,
     required this.content,
     required this.agent,
+    this.kind = 'note',
     DateTime? created,
     DateTime? updated,
   }) : created = created ?? DateTime.now(),
@@ -57,6 +58,9 @@ class NoteItem {
   String title;
   String content;
   final String agent;
+
+  /// 'note', 'document' (Markdown) or 'page' (HTML).
+  String kind;
   final DateTime created;
   DateTime updated;
 
@@ -65,6 +69,7 @@ class NoteItem {
     'title': title,
     'content': content,
     'agent': agent,
+    if (kind != 'note') 'kind': kind,
     'created': created.millisecondsSinceEpoch,
     'updated': updated.millisecondsSinceEpoch,
   };
@@ -73,6 +78,7 @@ class NoteItem {
     title: j['title'] as String? ?? '',
     content: j['content'] as String? ?? '',
     agent: j['agent'] as String? ?? defaultAgentId,
+    kind: j['kind'] as String? ?? 'note',
     created: DateTime.fromMillisecondsSinceEpoch(j['created'] as int? ?? 0),
     updated: DateTime.fromMillisecondsSinceEpoch(j['updated'] as int? ?? 0),
   );
@@ -287,6 +293,20 @@ class AgentStore extends ChangeNotifier {
   /// Tasks that just finished; the screen tells the user once.
   final List<TaskItem> justFinished = [];
 
+  /// Messages agents sent on their own (proactive), waiting to be put into
+  /// their chat thread.
+  final List<Map<String, dynamic>> inbox = [];
+
+  /// True while this device is synced to an account: the server rings
+  /// reminders and runs routines then.
+  bool serverRuns = false;
+
+  // ------------------------------------------------------------ sync state
+  // id -> {'h': hash of the item's JSON, 'u': last edit (ms), 'k': kind}
+  final Map<String, Map<String, dynamic>> _sync = {};
+  final Set<String> _seenMessages = {};
+  static const _syncKey = 'agents_sync_v1';
+
   Timer? _ticker;
   Timer? _saveTimer;
   bool _polling = false;
@@ -306,6 +326,15 @@ class AgentStore extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(_key);
       if (raw != null) _read(jsonDecode(raw) as Map<String, dynamic>);
+      final sraw = prefs.getString(_syncKey);
+      if (sraw != null) {
+        final j = jsonDecode(sraw) as Map<String, dynamic>;
+        syncedUser = j['user'] as String? ?? '';
+        for (final e in (j['items'] as Map? ?? {}).entries) {
+          _sync['${e.key}'] = (e.value as Map).cast<String, dynamic>();
+        }
+        _seenMessages.addAll((j['seen'] as List? ?? []).whereType<String>());
+      }
     } catch (e) {
       debugPrint('Agent data could not be read: $e');
     }
@@ -349,6 +378,14 @@ class AgentStore extends ChangeNotifier {
       try {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_key, jsonEncode(toJson()));
+        await prefs.setString(
+          _syncKey,
+          jsonEncode({
+            'user': syncedUser,
+            'items': _sync,
+            'seen': _seenMessages.toList(),
+          }),
+        );
       } catch (e) {
         debugPrint('Agent data could not be saved: $e');
       }
@@ -416,6 +453,25 @@ class AgentStore extends ChangeNotifier {
         }
       case 'note_delete':
         notes.removeWhere((n) => n.id == id);
+      case 'artifact':
+        final old = notes.where((n) => n.id == id).firstOrNull;
+        if (old != null) {
+          old
+            ..title = s('title')
+            ..content = s('content')
+            ..kind = s('kind')
+            ..updated = _clock();
+        } else {
+          notes.add(
+            NoteItem(
+              id: id,
+              title: s('title'),
+              content: s('content'),
+              agent: agent,
+              kind: s('kind') == 'page' ? 'page' : 'document',
+            ),
+          );
+        }
       case 'reminder_add':
         final at = DateTime.tryParse(s('at'))?.toLocal();
         if (at == null) return false;
@@ -649,6 +705,143 @@ class AgentStore extends ChangeNotifier {
     };
   }
 
+  // ---------------------------------------------------------------- sync
+
+  /// The account this device's data was last synced with ('' for none).
+  String syncedUser = '';
+
+  Map<String, Map<String, dynamic>> _items() => {
+    for (final m in memory) m.id: {'kind': 'memory', 'data': m.toJson()},
+    for (final n in notes) n.id: {'kind': 'note', 'data': n.toJson()},
+    for (final r in reminders) r.id: {'kind': 'reminder', 'data': r.toJson()},
+    for (final k in skills) k.id: {'kind': 'skill', 'data': k.toJson()},
+    for (final t in tasks)
+      t.id: {
+        'kind': 'task',
+        'data': t.toJson()
+          ..remove('seen')
+          ..remove('steps'),
+      },
+  };
+
+  static String _hash(Object? v) {
+    final s = jsonEncode(v);
+    var h = 0x811c9dc5;
+    for (final c in s.codeUnits) {
+      h = ((h ^ c) * 0x01000193) & 0xffffffff;
+    }
+    return '${s.length}:$h';
+  }
+
+  /// What changed on this device since the last sync, with deletions, ready
+  /// for POST /v1/sync. A new account starts from everything on the device.
+  List<Map<String, dynamic>> syncChanges(String userId) {
+    final now = _clock().millisecondsSinceEpoch;
+    if (syncedUser != userId) {
+      _sync.clear();
+      syncedUser = userId;
+    }
+    final out = <Map<String, dynamic>>[];
+    final items = _items();
+    items.forEach((id, it) {
+      final h = _hash(it['data']);
+      final old = _sync[id];
+      if (old != null && old['h'] == h && old['del'] != true) return;
+      final u = old == null ? now : (now > (old['u'] as int) ? now : (old['u'] as int) + 1);
+      _sync[id] = {'h': h, 'u': u, 'k': it['kind']};
+      out.add({'id': id, 'kind': it['kind'], 'u': u, 'data': it['data']});
+    });
+    for (final e in _sync.entries.toList()) {
+      if (items.containsKey(e.key) || e.value['del'] == true) continue;
+      if (e.value['k'] == 'message') continue;
+      final u = now > (e.value['u'] as int) ? now : (e.value['u'] as int) + 1;
+      _sync[e.key] = {'h': '', 'u': u, 'k': e.value['k'], 'del': true};
+      out.add({'id': e.key, 'kind': e.value['k'], 'u': u, 'del': true});
+    }
+    return out;
+  }
+
+  /// Takes the account's items from the server: newer edits replace the
+  /// device's, deletions remove them, agent messages go to [inbox].
+  void applyRemote(List items) {
+    var changed = false;
+    for (final raw in items.whereType<Map>()) {
+      final it = raw.cast<String, dynamic>();
+      final id = '${it['id'] ?? ''}';
+      final kind = '${it['kind'] ?? ''}';
+      final u = it['u'] is int ? it['u'] as int : 0;
+      if (id.isEmpty) continue;
+      if (kind == 'message') {
+        if (it['del'] != true && _seenMessages.add(id)) {
+          inbox.add((it['data'] as Map).cast<String, dynamic>());
+          changed = true;
+        }
+        continue;
+      }
+      final old = _sync[id];
+      if (old != null && (old['u'] as int) >= u) continue;
+      if (it['del'] == true) {
+        memory.removeWhere((x) => x.id == id);
+        notes.removeWhere((x) => x.id == id);
+        reminders.removeWhere((x) => x.id == id);
+        skills.removeWhere((x) => x.id == id);
+        tasks.removeWhere((x) => x.id == id);
+        _sync[id] = {'h': '', 'u': u, 'k': kind, 'del': true};
+        changed = true;
+        continue;
+      }
+      final d = (it['data'] as Map?)?.cast<String, dynamic>();
+      if (d == null) continue;
+      try {
+        switch (kind) {
+          case 'memory':
+            memory.removeWhere((x) => x.id == id);
+            memory.add(MemoryItem.fromJson(d));
+          case 'note':
+            notes.removeWhere((x) => x.id == id);
+            notes.add(NoteItem.fromJson(d));
+          case 'reminder':
+            reminders.removeWhere((x) => x.id == id);
+            reminders.add(ReminderItem.fromJson(d));
+          case 'skill':
+            skills.removeWhere((x) => x.id == id);
+            skills.add(SkillItem.fromJson(d));
+          case 'task':
+            final old = tasks.where((x) => x.id == id).firstOrNull;
+            final t = TaskItem.fromJson({
+              ...?old?.toJson(),
+              ...d,
+              'token': (d['token'] as String?)?.isNotEmpty == true
+                  ? d['token']
+                  : old?.token ?? '',
+            });
+            if (old != null && old.active && !t.active) justFinished.add(t);
+            t.seen = old?.seen ?? !t.active;
+            tasks.removeWhere((x) => x.id == id);
+            tasks.add(t);
+            tasks.sort((a, b) => b.created.compareTo(a.created));
+          default:
+            continue;
+        }
+      } catch (e) {
+        debugPrint('Synced item $id skipped: $e');
+        continue;
+      }
+      _sync[id] = {'h': _hash(_items()[id]?['data']), 'u': u, 'k': kind};
+      changed = true;
+    }
+    if (changed) _changed();
+  }
+
+  /// After signing out: the device keeps its copy, and the next account
+  /// starts fresh.
+  void forgetSync() {
+    syncedUser = '';
+    serverRuns = false;
+    _sync.clear();
+    _save();
+  }
+
   // ---------------------------------------------------------------- reminders
 
   /// Rings what is due and follows running tasks. Runs every 15 seconds.
@@ -658,7 +851,9 @@ class AgentStore extends ChangeNotifier {
     for (final r in reminders.where((r) => !r.done).toList()) {
       if (r.at.isAfter(now)) continue;
       String? taskId;
-      if (r.task.isNotEmpty) {
+      // A signed-in, synced device leaves routines to the server, which
+      // runs them even when every app is closed.
+      if (r.task.isNotEmpty && !serverRuns) {
         taskId = await _startFromReminder(r);
       }
       ringing.add(Ringing(r, taskId: taskId));
@@ -701,6 +896,7 @@ class AgentStore extends ChangeNotifier {
   Map<String, String> get _headers => {
     'Content-Type': 'application/json',
     if (deviceId.isNotEmpty) 'X-Device': deviceId,
+    ...Backend.authHeaders,
   };
 
   /// Starts a background task on the server.

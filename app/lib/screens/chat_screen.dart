@@ -15,6 +15,8 @@ import '../services/agent_store.dart';
 import '../theme/hero_icons.dart';
 import '../theme/tokens.dart';
 import '../widgets/agent_widgets.dart';
+import '../widgets/chat_cards.dart';
+import 'agent_page_screen.dart';
 import '../widgets/components.dart';
 import '../widgets/composer.dart';
 import '../widgets/message_tile.dart';
@@ -63,6 +65,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     // Reminders ring and background tasks are followed while the app runs.
     sv.agents.start();
     sv.agents.addListener(_onAgents);
+    ChatCards.services = sv;
+    unawaited(sv.sync.start());
     final account = sv.account;
     if (account != null) {
       // Finishes a Google sign-in that came back to the page, if any.
@@ -114,6 +118,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         ),
       );
     }
+    // Messages agents sent on their own go into their thread.
+    while (a.inbox.isNotEmpty) {
+      final m = a.inbox.removeAt(0);
+      sv.chat.receive('${m['agent'] ?? defaultAgentId}', '${m['text'] ?? ''}');
+    }
     if (a.ringing.isNotEmpty && !_ringOpen) unawaited(_ring(a.ringing.first));
   }
 
@@ -151,6 +160,15 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         sv.chat.newChatWith(id);
         _input.clear();
       },
+    ),
+  );
+
+  void _openAgentPage() => _push(
+    AgentPageScreen(
+      services: sv,
+      agentId: sv.chat.agent.id,
+      onCall: sv.settings.voiceEnabled ? _voiceCall : null,
+      onOpenWork: (tab) => _openAgents(tab: tab),
     ),
   );
 
@@ -203,6 +221,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     sv.agents.removeListener(_onAgents);
+    sv.sync.dispose();
     sv.account?.removeListener(_checkAccount);
     sv.settings.removeListener(_checkAccount);
     WidgetsBinding.instance.removeObserver(this);
@@ -487,6 +506,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
               agent: chat.agent,
               tasksBadge: sv.agents.unseenTasks,
               onAgents: _openAgents,
+              onAgentPage: _openAgentPage,
+              onCall: sv.settings.voiceEnabled ? _voiceCall : null,
               onMenu: () => _scaffold.currentState?.openDrawer(),
               onModel: hasModelChoice(sv.settings)
                   ? () => showModelSheet(context, sv.settings)
@@ -580,6 +601,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                             focusNode: _focus,
                             generating: chat.generating,
                             onSend: _send,
+                            onSendPhotos: (text, images) {
+                              sv.readAloud.stop();
+                              sv.chat.send(text, images: images);
+                              _jumpToEnd();
+                            },
                             onStop: chat.stop,
                             onVoiceCall: sv.settings.voiceEnabled
                                 ? _voiceCall
@@ -656,6 +682,8 @@ class _TopBar extends StatelessWidget {
     required this.onNewChat,
     required this.agent,
     required this.onAgents,
+    this.onAgentPage,
+    this.onCall,
     this.tasksBadge = 0,
   });
 
@@ -663,6 +691,12 @@ class _TopBar extends StatelessWidget {
   final Agent agent;
   final VoidCallback onAgents;
   final int tasksBadge;
+
+  /// Tapping the agent's name opens its page (Apps, Settings, memory).
+  final VoidCallback? onAgentPage;
+
+  /// The call button, when voice is on.
+  final VoidCallback? onCall;
 
   /// The model's display name, or null when users get no model picker.
   final String? model;
@@ -676,12 +710,9 @@ class _TopBar extends StatelessWidget {
     final s = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     final w = AgentText.of(context);
-    final who = '${agent.nameFor(w.en)} · ${agent.roleFor(w.en)}';
-    final subtitle = (title != null && title!.isNotEmpty)
-        ? '${agent.nameFor(w.en)} · $title'
-        : (model != null ? '$who · $model' : who);
-    // At least 64dp, and taller when the system font is large. The title is
-    // a display face, so its growth is capped to keep the bar compact.
+    final sub = (title != null && title!.isNotEmpty)
+        ? title!
+        : (model != null ? '${agent.roleFor(w.en)} · $model' : agent.roleFor(w.en));
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 64),
       child: Padding(
@@ -695,66 +726,44 @@ class _TopBar extends StatelessWidget {
                 icon: const HeroIcon(HeroIcons.bars3),
               )
             else
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
             Expanded(
-              child: Align(
-                alignment: wide ? Alignment.centerLeft : Alignment.center,
-                child: Material(
-                  color: Colors.transparent,
-                  borderRadius: BorderRadius.circular(Radii.button),
-                  clipBehavior: Clip.antiAlias,
+              child: Center(
+                child: Semantics(
+                  button: true,
+                  label: '${agent.nameFor(w.en)}, ${w.t('এজেন্টের পাতা খুলুন', 'open agent page')}',
                   child: InkWell(
-                    onTap: onModel,
+                    key: const ValueKey('agent-title'),
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: onAgentPage ?? onAgents,
+                    onLongPress: onModel,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: wide
-                            ? CrossAxisAlignment.start
-                            : CrossAxisAlignment.center,
                         children: [
+                          AgentAvatar(agent: agent, size: 30),
+                          const SizedBox(height: 2),
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              // Shrinks to fit rather than cutting the
-                              // app's name on narrow screens.
                               Flexible(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    context.l10n.appName.toUpperCase(),
-                                    maxLines: 1,
-                                    style: t.headlineLarge,
-                                    textScaler: MediaQuery.textScalerOf(context)
-                                        .clamp(maxScaleFactor: 1.3),
-                                  ),
+                                child: Text(
+                                  agent.nameFor(w.en),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
+                                  style: t.labelLarge?.copyWith(fontWeight: FontWeight.w600),
                                 ),
                               ),
-                              const Padding(
-                                padding: EdgeInsets.only(left: 6, top: 3),
-                                child: TitleDot(),
-                              ),
-                              if (onModel != null) ...[
-                                const SizedBox(width: 4),
-                                HeroIcon(
-                                  HeroIcons.chevronDown,
-                                  size: 18,
-                                  color: s.onSurfaceVariant,
-                                ),
-                              ],
+                              HeroIcon(HeroIcons.chevronRight, size: 12, color: s.onSurfaceVariant),
                             ],
                           ),
-                          if (subtitle.isNotEmpty)
-                            Text(
-                              subtitle,
+                          Text(
+                              wide && sub.isNotEmpty ? sub : context.l10n.appName.toUpperCase(),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: t.bodySmall?.copyWith(
-                                color: s.onSurfaceVariant,
-                              ),
+                              style: t.labelSmall?.copyWith(color: s.onSurfaceVariant),
                             ),
                         ],
                       ),
@@ -763,6 +772,13 @@ class _TopBar extends StatelessWidget {
                 ),
               ),
             ),
+            if (onCall != null)
+              IconButton(
+                key: const ValueKey('topbar-call'),
+                tooltip: w.t('কল করুন', 'Call'),
+                onPressed: onCall,
+                icon: const HeroIcon(HeroIcons.phone),
+              ),
             IconButton(
               key: const ValueKey('open-agents'),
               tooltip: w.myAgents,

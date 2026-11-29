@@ -195,8 +195,15 @@ void main() {
         await settle(tester);
         expect(find.byType(AgentsScreen), findsNothing);
 
-        // Model picker in the header.
-        await tester.tap(find.text(bn.appName.toUpperCase()).first);
+        // Tapping the agent's name opens its page; back again.
+        await tester.tap(find.byKey(const ValueKey('agent-title')));
+        await settle(tester);
+        expect(find.byKey(const ValueKey('agentpage-apps')), findsOneWidget);
+        await tester.tap(find.byKey(const ValueKey('agentpage-message')));
+        await settle(tester);
+
+        // Model picker: a long press on the agent's name.
+        await tester.longPress(find.byKey(const ValueKey('agent-title')));
         await settle(tester);
         expect(find.text(bn.model), findsWidgets);
         await tester.tap(find.text(modelLabelFor('auto/fast', bn)).last);

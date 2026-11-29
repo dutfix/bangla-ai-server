@@ -7,6 +7,7 @@ import 'services/listener.dart';
 import 'services/read_aloud.dart';
 import 'services/settings_store.dart';
 import 'services/speaker.dart';
+import 'services/sync_service.dart';
 
 /// The app's long-lived objects, created once at startup.
 class AppServices {
@@ -21,7 +22,14 @@ class AppServices {
     required this.readAloud,
     AgentStore? agents,
     this.account,
-  }) : agents = agents ?? chat.agents ?? AgentStore();
+    SyncService? sync,
+  }) : agents = agents ?? chat.agents ?? AgentStore(),
+       sync =
+           sync ??
+           SyncService(
+             agents: agents ?? chat.agents ?? AgentStore(),
+             account: account,
+           );
 
   final SettingsStore settings;
 
@@ -41,6 +49,9 @@ class AppServices {
 
   /// The user's account (sign-in, profile). Null in tests that don't need it.
   final AccountStore? account;
+
+  /// Sync to the account, notifications and privacy settings.
+  final SyncService sync;
 
   static Future<AppServices> create() async {
     final settings = SettingsStore();
@@ -77,6 +88,7 @@ class AppServices {
       readAloud: ReadAloud(settings, speaker),
       agents: agents,
       account: account,
+      sync: SyncService(agents: agents, account: account),
     );
   }
 }

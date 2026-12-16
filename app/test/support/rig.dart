@@ -191,7 +191,7 @@ Future<void> loadFonts() async {
     await l.load();
   }
 
-  await font('Hanken Grotesk', ['HankenGrotesk.ttf']);
+  await font('Inter', ['Inter.ttf']);
   await font('Source Serif 4', ['SourceSerif4.ttf']);
   await font('Noto Sans Bengali', ['NotoSansBengali.ttf']);
   await font('Noto Serif Bengali', ['NotoSerifBengali.ttf']);

@@ -30,7 +30,7 @@ const { createApps } = require('./apps');
 
 const env = process.env;
 const PORT = Number(env.PORT || 10000);
-const VERSION = '1.3.0';
+const VERSION = '1.4.0';
 
 // Admin sign-in is passwordless: the admin enters their email, the server
 // emails a 6-digit code (through Resend's HTTP API: Render's free plan blocks
@@ -816,31 +816,81 @@ function upstreamError(status, text) {
   } catch {}
   detail = String(detail).slice(0, 300);
   if (status === 401 || status === 403) return `OmniRoute rejected the API key (${status}).`;
-  if (status === 404) return 'OmniRoute returned 404: check that the base URL ends with /v1 and the model name.';
+  if (isTunnelOffline(status, text)) {
+    return 'OmniRoute is offline: the tunnel address set in the admin app is not answering. Start OmniRoute and its tunnel, or put the new address in the admin app (Server > Base URL).';
+  }
+  if (status === 404 && /model/i.test(detail)) return `OmniRoute does not know that model (404): ${detail}`;
+  if (status === 404) return `OmniRoute returned 404: check that the base URL ends with /v1 and the model name. (${detail.slice(0, 120)})`;
   return `OmniRoute error ${status}: ${detail}`;
 }
 
+/** An ngrok (or similar) tunnel whose far end is not running answers 404
+ * with its own error page instead of OmniRoute's JSON. */
+function isTunnelOffline(status, text) {
+  return (status === 404 || status === 502 || status === 503 || status === 504) &&
+    /ERR_NGROK_(3200|8012|3004)|endpoint .* is offline|tunnel .* not found|is not online/i.test(String(text || ''));
+}
+
+const RETRY_DELAYS_MS = [400, 1200];
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** POST {base}/chat/completions with the key. Network failures and 502,
+ * 503, 504 and 429 (and an offline tunnel) are tried again twice with
+ * backoff before any byte reaches the app; other answers come back as is. */
 async function callOmniRoute(cfg, body, signal) {
   if (!cfg.baseUrl || !cfg.apiKey) {
     throw bad('The server has no OmniRoute address or key yet. Set them in the admin app.', 503);
   }
-  let res;
-  try {
-    res = await fetch(`${cfg.baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${cfg.apiKey}`,
-        Accept: body.stream ? 'text/event-stream' : 'application/json',
-      },
-      body: JSON.stringify(body),
-      signal,
-    });
-  } catch (e) {
-    if (e && e.name === 'AbortError') throw bad('OmniRoute took too long to answer.', 504);
-    throw bad(`Could not reach OmniRoute at ${cfg.baseUrl}: ${e && e.cause ? e.cause.code || e.cause.message : e}`, 502);
+  for (let attempt = 0; ; attempt++) {
+    let res;
+    try {
+      res = await fetch(`${cfg.baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${cfg.apiKey}`,
+          Accept: body.stream ? 'text/event-stream' : 'application/json',
+          'ngrok-skip-browser-warning': '1',
+        },
+        body: JSON.stringify(body),
+        signal,
+      });
+    } catch (e) {
+      if (e && e.name === 'AbortError') throw bad('OmniRoute took too long to answer.', 504);
+      if (attempt < RETRY_DELAYS_MS.length && !(signal && signal.aborted)) {
+        await sleep(RETRY_DELAYS_MS[attempt]);
+        continue;
+      }
+      throw bad(`Could not reach OmniRoute at ${cfg.baseUrl}: ${e && e.cause ? e.cause.code || e.cause.message : e}`, 502);
+    }
+    const retriable = [429, 502, 503, 504].includes(res.status) || (res.status === 404 && /ngrok/i.test(res.headers.get('server') || '') );
+    if (!res.ok && retriable && attempt < RETRY_DELAYS_MS.length && !(signal && signal.aborted)) {
+      try { await res.body?.cancel(); } catch {}
+      const after = Number(res.headers.get('retry-after'));
+      await sleep(Number.isFinite(after) && after > 0 && after <= 5 ? after * 1000 : RETRY_DELAYS_MS[attempt]);
+      continue;
+    }
+    return res;
   }
-  return res;
+}
+
+/** GET /v1/models: the models the admin lets people pick, each with a one-
+ * line description and badges made from its id (spec 3.6). */
+function modelInfo(id) {
+  const s = String(id).toLowerCase();
+  const badges = [];
+  if (/fast|flash|mini|haiku|lite|instant|turbo/.test(s)) badges.push('fast');
+  if (/vision|vl\b|4o|gemini|gpt-4\.1|claude|llava|pixtral/.test(s)) badges.push('vision');
+  if (/reason|think|r1\b|o1|o3|o4|qwq|deepseek-r/.test(s)) badges.push('reasoning');
+  if (/long|128k|200k|1m\b|gemini/.test(s)) badges.push('long');
+  const [provider, ...rest] = String(id).split('/');
+  const name = rest.length ? rest.join('/') : provider;
+  const description = s === 'auto'
+    ? 'Picks the best model for each message'
+    : s === 'auto/fast'
+      ? 'Picks a quick model for short answers'
+      : `${name.replace(/[-_]/g, ' ')}${rest.length ? ` via ${provider}` : ''}`;
+  return { id, name, provider: rest.length ? provider : 'OmniRoute', description, badges };
 }
 
 // ---------------------------------------------------------------- usage
@@ -1096,7 +1146,8 @@ function statsView(n = 30) {
 
 /** The system prompt the model sees: admin prompt, style, call style, app lines. */
 function systemPrompt(cfg, appLines, call) {
-  return [cfg.systemPrompt, cfg.stylePrompt, call ? cfg.callPrompt : '', ...appLines]
+  const now = new Intl.DateTimeFormat('en-GB', { timeZone: STATS_TZ, dateStyle: 'full', timeStyle: 'short' }).format(new Date());
+  return [cfg.systemPrompt, cfg.stylePrompt, call ? cfg.callPrompt : '', `Current date and time (${STATS_TZ}): ${now}.`, ...appLines]
     .filter((s) => s && s.trim())
     .join('\n\n');
 }
@@ -1610,6 +1661,9 @@ async function route(req, res) {
   }
   if (p === '/v1/chat' && m === 'POST') return chat(req, res);
   if (p === '/v1/agents' && m === 'GET') return send(res, 200, { agents: agents.publicAgents() });
+  if (p === '/v1/models' && m === 'GET') {
+    return send(res, 200, { models: config.models.map(modelInfo), defaultModel: config.defaultModel });
+  }
   if (p === '/v1/tasks' && m === 'POST') return startTaskRoute(req, res);
   if (p === '/v1/tasks/status' && m === 'POST') return taskStatusRoute(req, res);
   {

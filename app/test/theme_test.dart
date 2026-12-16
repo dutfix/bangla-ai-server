@@ -8,29 +8,34 @@ import 'package:omni_voice_call/widgets/components.dart';
 import 'package:omni_voice_call/widgets/markdown_view.dart';
 
 void main() {
-  test('theme uses warm paper, the clay accent and the type pairing', () {
+  test('theme uses the Lumen tokens: paper, indigo and the type pairing', () {
     final light = buildTheme(Brightness.light);
     final dark = buildTheme(Brightness.dark);
-    expect(light.colorScheme.primary, Tone.clay);
-    expect(light.colorScheme.surface, Tone.paper);
-    expect(dark.colorScheme.primary, Tone.clayBright);
-    expect(dark.colorScheme.surface, Tone.night);
-    // Titles and greetings in the serif, the interface in the sans.
-    expect(light.textTheme.headlineLarge!.fontFamily, Fonts.serif);
-    expect(light.textTheme.displaySmall!.fontFamily, Fonts.serif);
-    expect(light.textTheme.headlineLarge!.fontSize, 24);
-    expect(light.textTheme.bodyLarge!.fontFamily, Fonts.body);
-    expect(AppText.reply.fontFamily, Fonts.serif);
+    expect(light.colorScheme.primary, LumenLight.accent);
+    expect(light.colorScheme.primary, const Color(0xFF4F46E5));
+    expect(light.colorScheme.surface, const Color(0xFFFAF7F2));
+    expect(dark.colorScheme.primary, const Color(0xFF8B85FF));
+    expect(dark.colorScheme.surface, const Color(0xFF14120F));
+    // Inter for the interface, Source Serif 4 for replies.
+    expect(light.textTheme.headlineLarge!.fontFamily, Fonts.body);
+    expect(light.textTheme.headlineLarge!.fontSize, 22);
+    expect(light.textTheme.displaySmall!.fontSize, 28);
+    expect(light.textTheme.bodyLarge!.fontFamily, 'Inter');
+    expect(AppText.reply.fontFamily, 'Source Serif 4');
+    expect(AppText.reply.fontSize, 17);
     expect(AppText.reply.fontFamilyFallback, contains(Fonts.banglaSerif));
-    // Primary buttons are ink on paper, paper on charcoal.
+    // Primary buttons are accent with on-accent text.
     expect(
       light.filledButtonTheme.style!.backgroundColor!.resolve({}),
-      Tone.text,
+      LumenLight.accent,
     );
     expect(
       dark.filledButtonTheme.style!.backgroundColor!.resolve({}),
-      Tone.nightText,
+      LumenDark.accent,
     );
+    // Another accent swatch changes the primary colour.
+    expect(buildTheme(Brightness.light, accent: 1).colorScheme.primary,
+        AccentSwatches.light[1]);
   });
 
   testWidgets('components and a code block render in both themes', (

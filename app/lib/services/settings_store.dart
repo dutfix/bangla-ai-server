@@ -183,6 +183,35 @@ class SettingsStore extends ChangeNotifier {
 
   ThemeMode themeMode = ThemeMode.system;
 
+  // Appearance (spec 3.12).
+  /// Accent swatch: 0 is the design's indigo.
+  int accentIndex = 0;
+
+  /// Text size multiplier, 0.85 to 1.3.
+  double textScale = 1.0;
+  bool haptics = true;
+  bool reduceMotion = false;
+
+  // Chat.
+  /// 'normal', 'concise', 'explanatory' or 'formal'.
+  String responseStyle = 'normal';
+
+  /// The user's own instructions for every reply, up to 1500 characters.
+  String customInstructions = '';
+  bool sendWithEnter = false;
+  bool autoTitles = true;
+  bool streamReplies = true;
+
+  // Tools: what the composer's toggle chips start as.
+  bool webSearchDefault = false;
+  bool thinkingDefault = false;
+
+  /// The three onboarding slides were seen (or skipped).
+  bool onboarded = false;
+
+  static const responseStyles = ['normal', 'concise', 'explanatory', 'formal'];
+  static const customInstructionsMax = 1500;
+
   /// App language: 'bn' (default) or 'en'. Also sets the AI reply language
   /// and the speech recognizer locale.
   String language = AppLanguage.defaultCode;
@@ -236,7 +265,23 @@ class SettingsStore extends ChangeNotifier {
   /// The app's system line: the reply-language rule. The server puts the
   /// admin's prompt, the conversation style and, in calls, the call style
   /// before it.
-  String systemMessage() => AppLanguage.replyInstruction(language);
+  String systemMessage() {
+    final parts = [AppLanguage.replyInstruction(language)];
+    final style = switch (responseStyle) {
+      'concise' => 'Response style: concise. Keep answers short and to the point.',
+      'explanatory' =>
+        'Response style: explanatory. Explain step by step, with the reasons and an example when it helps.',
+      'formal' =>
+        'Response style: formal. Use a polite, formal tone (in Bangla, sadhu-leaning formal cholito with apni).',
+      _ => '',
+    };
+    if (style.isNotEmpty) parts.add(style);
+    final mine = customInstructions.trim();
+    if (mine.isNotEmpty) {
+      parts.add("The user's custom instructions (follow them unless unsafe):\n$mine");
+    }
+    return parts.join('\n\n');
+  }
 
   /// A random id for this install, so the admin's overview can count
   /// phones. Not tied to the person or the phone; the server stores only a
@@ -258,6 +303,19 @@ class SettingsStore extends ChangeNotifier {
       (m) => m.name == _prefs.getString('themeMode'),
       orElse: () => ThemeMode.system,
     );
+    accentIndex = _prefs.getInt('accentIndex') ?? 0;
+    textScale = _prefs.getDouble('textScale') ?? 1.0;
+    haptics = _prefs.getBool('haptics') ?? true;
+    reduceMotion = _prefs.getBool('reduceMotion') ?? false;
+    responseStyle = _prefs.getString('responseStyle') ?? 'normal';
+    if (!responseStyles.contains(responseStyle)) responseStyle = 'normal';
+    customInstructions = _prefs.getString('customInstructions') ?? '';
+    sendWithEnter = _prefs.getBool('sendWithEnter') ?? false;
+    autoTitles = _prefs.getBool('autoTitles') ?? true;
+    streamReplies = _prefs.getBool('streamReplies') ?? true;
+    webSearchDefault = _prefs.getBool('webSearchDefault') ?? false;
+    thinkingDefault = _prefs.getBool('thinkingDefault') ?? false;
+    onboarded = _prefs.getBool('onboarded') ?? false;
     language = _prefs.getString('language') ?? AppLanguage.defaultCode;
     if (!AppLanguage.codes.contains(language)) {
       language = AppLanguage.defaultCode;
@@ -372,6 +430,55 @@ class SettingsStore extends ChangeNotifier {
   Future<void> setThemeMode(ThemeMode m) async {
     themeMode = m;
     await _prefs.setString('themeMode', m.name);
+    notifyListeners();
+  }
+
+  Future<void> setAccent(int i) async {
+    accentIndex = i;
+    await _prefs.setInt('accentIndex', i);
+    notifyListeners();
+  }
+
+  Future<void> setTextScale(double v) async {
+    textScale = v.clamp(0.85, 1.3);
+    await _prefs.setDouble('textScale', textScale);
+    notifyListeners();
+  }
+
+  /// Saves one of the simple on/off or text preferences by its key.
+  Future<void> setPref(String key, Object value) async {
+    switch (key) {
+      case 'haptics':
+        haptics = value as bool;
+      case 'reduceMotion':
+        reduceMotion = value as bool;
+      case 'sendWithEnter':
+        sendWithEnter = value as bool;
+      case 'autoTitles':
+        autoTitles = value as bool;
+      case 'streamReplies':
+        streamReplies = value as bool;
+      case 'webSearchDefault':
+        webSearchDefault = value as bool;
+      case 'thinkingDefault':
+        thinkingDefault = value as bool;
+      case 'onboarded':
+        onboarded = value as bool;
+      case 'responseStyle':
+        responseStyle = value as String;
+      case 'customInstructions':
+        final t = value as String;
+        customInstructions = t.length > customInstructionsMax
+            ? t.substring(0, customInstructionsMax)
+            : t;
+      default:
+        return;
+    }
+    if (value is bool) {
+      await _prefs.setBool(key, value);
+    } else {
+      await _prefs.setString(key, key == 'customInstructions' ? customInstructions : value as String);
+    }
     notifyListeners();
   }
 

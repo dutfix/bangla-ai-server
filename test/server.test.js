@@ -18,6 +18,8 @@ process.env.MODELS = 'auto,auto/fast';
 delete process.env.DATABASE_URL;
 
 let lastUpstream = null;
+let failNext = []; // statuses (or 'ngrok') the fake answers before it works
+let upstreamCalls = 0;
 let lastSpeech = null;
 let speechCalls = 0;
 const fake = http.createServer((req, res) => {
@@ -35,6 +37,16 @@ const fake = http.createServer((req, res) => {
       return res.end(Buffer.from('ID3-fake-mp3'));
     }
     lastUpstream = { auth: req.headers.authorization, body: JSON.parse(body) };
+    upstreamCalls += 1;
+    if (failNext.length) {
+      const f = failNext.shift();
+      if (f === 'ngrok') {
+        res.writeHead(404, { 'Content-Type': 'text/html' });
+        return res.end('<html>ERR_NGROK_3200 The endpoint abc.ngrok-free.dev is offline.</html>');
+      }
+      res.writeHead(f);
+      return res.end('{"error":{"message":"busy"}}');
+    }
     if (req.headers.authorization !== 'Bearer sk-secret-1234') {
       res.writeHead(401);
       return res.end('{"error":{"message":"bad key"}}');
@@ -280,6 +292,27 @@ test('chat proxy non-stream and validation', async () => {
   assert.equal(lastUpstream.body.model, 'auto');
   const bad = await j('/v1/chat', { method: 'POST', body: { messages: [{ role: 'tool', content: 1 }] } });
   assert.equal(bad.status, 400);
+});
+
+test('OmniRoute: busy answers are retried; an offline tunnel says so plainly', async () => {
+  failNext = [503, 502];
+  upstreamCalls = 0;
+  const ok = await j('/v1/chat', { method: 'POST', body: { stream: false, messages: [{ role: 'user', content: 'hi' }] } });
+  assert.equal(ok.status, 200);
+  assert.equal(upstreamCalls, 3);
+  failNext = ['ngrok', 'ngrok', 'ngrok'];
+  upstreamCalls = 0;
+  const off = await j('/v1/chat', { method: 'POST', body: { stream: false, messages: [{ role: 'user', content: 'hi' }] } });
+  assert.equal(off.status, 404);
+  assert.match(off.body.error.message || off.body.error, /offline/);
+  assert.equal(upstreamCalls, 1); // a 404 that is not from ngrok's own server is not retried
+  failNext = [];
+  const m = await j('/v1/models');
+  assert.equal(m.status, 200);
+  assert.ok(m.body.models.length >= 1);
+  for (const x of m.body.models) {
+    assert.ok(x.id && x.name && x.description && Array.isArray(x.badges));
+  }
 });
 
 test('disabled switch blocks chat with the message', async () => {

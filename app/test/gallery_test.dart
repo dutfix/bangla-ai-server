@@ -16,7 +16,7 @@ void main() {
 
   for (final (name, w, h) in [
     ('phone', 390.0, 844.0),
-    ('tablet', 820.0, 1180.0),
+    ('desktop', 1440.0, 900.0),
   ]) {
     for (final dark in [false, true]) {
       final tag = '${name}_${dark ? 'dark' : 'light'}';
@@ -53,10 +53,10 @@ void main() {
         await settle(tester);
 
         // The account menu at the foot of the sidebar.
-        if (name == 'phone') {
-          await tester.tap(find.byTooltip('চ্যাট').first);
-          await settle(tester);
-        }
+        // The app is a phone-width column at every size, so the sidebar
+        // is always the drawer.
+        await tester.tap(find.byTooltip('চ্যাট').first);
+        await settle(tester);
         await tester.tap(find.byKey(const ValueKey('sidebar-account')));
         await settle(tester);
         await shot(tester, shotDir, 'g_${tag}_5_account_menu');

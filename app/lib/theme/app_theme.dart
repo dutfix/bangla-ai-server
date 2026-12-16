@@ -3,124 +3,253 @@ import 'package:material_ui/material_ui.dart';
 import 'hero_icons.dart';
 import 'tokens.dart';
 
-/// Colours the design system gives per theme that are not Material roles.
+/// The Lumen colour roles (spec 1.1) for one theme, plus the older roles
+/// some widgets read. Lerps, so a theme change fades over Motion.theme.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
     required this.dark,
-    required this.buttonPrimaryBg,
-    required this.buttonPrimaryText,
-    required this.buttonOutlineBorder,
-    required this.chipSelectedBg,
-    required this.chipSelectedText,
-    required this.surfaceVariant,
+    required this.bg,
+    required this.surface,
+    required this.surface2,
+    required this.surface3,
+    required this.border,
+    required this.borderStrong,
+    required this.text,
+    required this.text2,
+    required this.text3,
+    required this.accent,
+    required this.accentHover,
+    required this.accentPressed,
+    required this.accentSoft,
+    required this.onAccent,
+    required this.success,
+    required this.warning,
+    required this.warningSoft,
+    required this.danger,
+    required this.dangerSoft,
+    required this.overlay,
+    required this.codeBg,
   });
 
   final bool dark;
-  final Color buttonPrimaryBg;
-  final Color buttonPrimaryText;
-  final Color buttonOutlineBorder;
-  final Color chipSelectedBg;
-  final Color chipSelectedText;
+  final Color bg;
+  final Color surface;
+  final Color surface2;
+  final Color surface3;
+  final Color border;
+  final Color borderStrong;
+  final Color text;
+  final Color text2;
+  final Color text3;
+  final Color accent;
+  final Color accentHover;
+  final Color accentPressed;
+  final Color accentSoft;
+  final Color onAccent;
+  final Color success;
+  final Color warning;
+  final Color warningSoft;
+  final Color danger;
+  final Color dangerSoft;
+  final Color overlay;
+  final Color codeBg;
 
-  /// The M3 surfaceVariant role from the design file (disabled buttons).
-  final Color surfaceVariant;
+  // Older role names.
+  Color get buttonPrimaryBg => accent;
+  Color get buttonPrimaryText => onAccent;
+  Color get buttonOutlineBorder => border;
+  Color get chipSelectedBg => accentSoft;
+  Color get chipSelectedText => accent;
+  Color get surfaceVariant => surface3;
+
+  /// Shadows in light mode; none in dark (a border-strong line instead).
+  List<BoxShadow> shadow(List<BoxShadow> s) => dark ? const [] : s;
+
+  /// The border a raised surface gets: border-strong in dark, [light] else.
+  Border? raisedBorder({Color? light}) => dark
+      ? Border.all(color: borderStrong)
+      : (light == null ? null : Border.all(color: light));
+
+  LinearGradient get logoGradient => LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [accent, accentHover],
+  );
 
   static const light = AppColors(
     dark: false,
-    buttonPrimaryBg: Tone.text,
-    buttonPrimaryText: Tone.paper,
-    buttonOutlineBorder: Tone.hairline2,
-    chipSelectedBg: Tone.text,
-    chipSelectedText: Tone.paper,
-    surfaceVariant: Tone.sand,
+    bg: LumenLight.bg,
+    surface: LumenLight.surface,
+    surface2: LumenLight.surface2,
+    surface3: LumenLight.surface3,
+    border: LumenLight.border,
+    borderStrong: LumenLight.borderStrong,
+    text: LumenLight.text,
+    text2: LumenLight.text2,
+    text3: LumenLight.text3,
+    accent: LumenLight.accent,
+    accentHover: LumenLight.accentHover,
+    accentPressed: LumenLight.accentPressed,
+    accentSoft: LumenLight.accentSoft,
+    onAccent: LumenLight.onAccent,
+    success: LumenLight.success,
+    warning: LumenLight.warning,
+    warningSoft: LumenLight.warningSoft,
+    danger: LumenLight.danger,
+    dangerSoft: LumenLight.dangerSoft,
+    overlay: LumenLight.overlay,
+    codeBg: LumenLight.codeBg,
   );
 
   static const darkColors = AppColors(
     dark: true,
-    buttonPrimaryBg: Tone.nightText,
-    buttonPrimaryText: Tone.text,
-    buttonOutlineBorder: Tone.nightLine2,
-    chipSelectedBg: Tone.nightText,
-    chipSelectedText: Tone.text,
-    surfaceVariant: Tone.night4,
+    bg: LumenDark.bg,
+    surface: LumenDark.surface,
+    surface2: LumenDark.surface2,
+    surface3: LumenDark.surface3,
+    border: LumenDark.border,
+    borderStrong: LumenDark.borderStrong,
+    text: LumenDark.text,
+    text2: LumenDark.text2,
+    text3: LumenDark.text3,
+    accent: LumenDark.accent,
+    accentHover: LumenDark.accentHover,
+    accentPressed: LumenDark.accentPressed,
+    accentSoft: LumenDark.accentSoft,
+    onAccent: LumenDark.onAccent,
+    success: LumenDark.success,
+    warning: LumenDark.warning,
+    warningSoft: LumenDark.warningSoft,
+    danger: LumenDark.danger,
+    dangerSoft: LumenDark.dangerSoft,
+    overlay: LumenDark.overlay,
+    codeBg: LumenDark.codeBg,
   );
+
+  /// This palette with another accent swatch (Settings > Accent colour).
+  AppColors withAccent(int index) {
+    if (index <= 0) return this;
+    final list = dark ? AccentSwatches.dark : AccentSwatches.light;
+    final a = list[index.clamp(0, list.length - 1)];
+    final hsl = HSLColor.fromColor(a);
+    return copyWith(
+      accent: a,
+      accentHover: hsl
+          .withLightness((hsl.lightness + (dark ? 0.05 : -0.05)).clamp(0, 1))
+          .toColor(),
+      accentPressed: hsl
+          .withLightness((hsl.lightness + (dark ? -0.05 : -0.10)).clamp(0, 1))
+          .toColor(),
+      accentSoft: Color.alphaBlend(
+        a.withValues(alpha: dark ? 0.22 : 0.12),
+        dark ? LumenDark.surface : LumenLight.surface,
+      ),
+    );
+  }
 
   static AppColors of(BuildContext context) =>
       Theme.of(context).extension<AppColors>() ?? light;
 
   @override
-  AppColors copyWith() => this;
+  AppColors copyWith({
+    Color? accent,
+    Color? accentHover,
+    Color? accentPressed,
+    Color? accentSoft,
+  }) => AppColors(
+    dark: dark,
+    bg: bg,
+    surface: surface,
+    surface2: surface2,
+    surface3: surface3,
+    border: border,
+    borderStrong: borderStrong,
+    text: text,
+    text2: text2,
+    text3: text3,
+    accent: accent ?? this.accent,
+    accentHover: accentHover ?? this.accentHover,
+    accentPressed: accentPressed ?? this.accentPressed,
+    accentSoft: accentSoft ?? this.accentSoft,
+    onAccent: onAccent,
+    success: success,
+    warning: warning,
+    warningSoft: warningSoft,
+    danger: danger,
+    dangerSoft: dangerSoft,
+    overlay: overlay,
+    codeBg: codeBg,
+  );
 
   @override
-  AppColors lerp(ThemeExtension<AppColors>? other, double t) =>
-      t < 0.5 || other is! AppColors ? this : other;
+  AppColors lerp(ThemeExtension<AppColors>? other, double t) {
+    if (other is! AppColors) return this;
+    Color c(Color a, Color b) => Color.lerp(a, b, t)!;
+    return AppColors(
+      dark: t < 0.5 ? dark : other.dark,
+      bg: c(bg, other.bg),
+      surface: c(surface, other.surface),
+      surface2: c(surface2, other.surface2),
+      surface3: c(surface3, other.surface3),
+      border: c(border, other.border),
+      borderStrong: c(borderStrong, other.borderStrong),
+      text: c(text, other.text),
+      text2: c(text2, other.text2),
+      text3: c(text3, other.text3),
+      accent: c(accent, other.accent),
+      accentHover: c(accentHover, other.accentHover),
+      accentPressed: c(accentPressed, other.accentPressed),
+      accentSoft: c(accentSoft, other.accentSoft),
+      onAccent: c(onAccent, other.onAccent),
+      success: c(success, other.success),
+      warning: c(warning, other.warning),
+      warningSoft: c(warningSoft, other.warningSoft),
+      danger: c(danger, other.danger),
+      dangerSoft: c(dangerSoft, other.dangerSoft),
+      overlay: c(overlay, other.overlay),
+      codeBg: c(codeBg, other.codeBg),
+    );
+  }
 }
 
-/// Material 3 colour roles: warm paper (light) and warm charcoal (dark).
-const lightScheme = ColorScheme(
-  brightness: Brightness.light,
-  primary: Tone.clay,
-  onPrimary: Color(0xFFFFFFFF),
-  primaryContainer: Tone.paper3,
-  onPrimaryContainer: Tone.text,
-  secondary: Tone.clayBright,
-  onSecondary: Color(0xFFFFFFFF),
-  secondaryContainer: Tone.clayTint,
-  onSecondaryContainer: Color(0xFF4A2414),
-  tertiary: Tone.success,
-  onTertiary: Color(0xFFFFFFFF),
-  error: Tone.danger,
-  onError: Color(0xFFFFFFFF),
-  surface: Tone.paper,
-  onSurface: Tone.text,
-  onSurfaceVariant: Tone.text3,
-  surfaceContainerLowest: Color(0xFFFFFFFF),
-  surfaceContainerLow: Tone.paper2,
-  surfaceContainer: Color(0xFFFFFFFF),
-  surfaceContainerHigh: Tone.paper3,
-  surfaceContainerHighest: Tone.sand,
-  inverseSurface: Tone.text,
-  onInverseSurface: Tone.paper,
-  inversePrimary: Tone.clayBright,
-  outline: Tone.hairline2,
-  outlineVariant: Tone.hairline,
-  surfaceTint: Color(0x00000000),
-  shadow: Color(0xFF000000),
-  scrim: Color(0xFF000000),
+/// Material 3 colour roles built from a Lumen palette.
+ColorScheme schemeOf(AppColors c) => ColorScheme(
+  brightness: c.dark ? Brightness.dark : Brightness.light,
+  primary: c.accent,
+  onPrimary: c.onAccent,
+  primaryContainer: c.accentSoft,
+  onPrimaryContainer: c.text,
+  secondary: c.accentHover,
+  onSecondary: c.onAccent,
+  secondaryContainer: c.accentSoft,
+  onSecondaryContainer: c.accent,
+  tertiary: c.success,
+  onTertiary: LumenLight.onAccent,
+  error: c.danger,
+  onError: LumenLight.onAccent,
+  errorContainer: c.dangerSoft,
+  onErrorContainer: c.danger,
+  surface: c.bg,
+  onSurface: c.text,
+  onSurfaceVariant: c.text2,
+  surfaceContainerLowest: c.surface,
+  surfaceContainerLow: c.surface,
+  surfaceContainer: c.surface,
+  surfaceContainerHigh: c.surface2,
+  surfaceContainerHighest: c.surface3,
+  inverseSurface: c.text,
+  onInverseSurface: c.bg,
+  inversePrimary: c.dark ? LumenLight.accent : LumenDark.accent,
+  outline: c.borderStrong,
+  outlineVariant: c.border,
+  surfaceTint: const Color(0x00000000),
+  shadow: const Color(0xFF000000),
+  scrim: c.overlay,
 );
 
-const darkScheme = ColorScheme(
-  brightness: Brightness.dark,
-  primary: Tone.clayBright,
-  onPrimary: Color(0xFFFFFFFF),
-  primaryContainer: Tone.nightBubble,
-  onPrimaryContainer: Tone.nightText,
-  secondary: Tone.clayBright,
-  onSecondary: Color(0xFFFFFFFF),
-  secondaryContainer: Tone.clayNightTint,
-  onSecondaryContainer: Color(0xFFF5D9CC),
-  tertiary: Color(0xFF6FBF8A),
-  onTertiary: Color(0xFF0B1F12),
-  error: Tone.dangerBright,
-  onError: Color(0xFF2B0000),
-  surface: Tone.night,
-  onSurface: Tone.nightText,
-  onSurfaceVariant: Tone.nightText3,
-  surfaceContainerLowest: Tone.night2,
-  surfaceContainerLow: Tone.night2,
-  surfaceContainer: Tone.night3,
-  surfaceContainerHigh: Tone.night4,
-  surfaceContainerHighest: Color(0xFF45443F),
-  inverseSurface: Tone.nightText,
-  onInverseSurface: Tone.text,
-  inversePrimary: Tone.clay,
-  outline: Tone.nightLine2,
-  outlineVariant: Tone.nightLine,
-  surfaceTint: Color(0x00000000),
-  shadow: Color(0xFF000000),
-  scrim: Color(0xFF000000),
-);
+final lightScheme = schemeOf(AppColors.light);
+final darkScheme = schemeOf(AppColors.darkColors);
 
 /// The interface sans at a weight, set through the variable font's weight
 /// axis. Bangla falls back to Noto Sans Bengali at the same weight.
@@ -148,41 +277,61 @@ TextStyle serif(double size, double height, int weight, {double? spacing}) =>
       letterSpacing: spacing ?? 0,
     );
 
-/// Kept for old call sites: display titles are the serif now.
+/// Kept for old call sites.
 TextStyle anton(double size, double height, double spacing) =>
-    serif(size, height, 400, spacing: spacing);
+    dm(size, height, 600, spacing: spacing);
 
-/// Type scale.
+/// A type step in the interface sans (Inter, Bangla in Noto Sans Bengali).
+TextStyle sans(TypeStep t) =>
+    dm(t.size, t.line, t.weight, spacing: t.trackingEm * t.size);
+
+/// A type step in the serif (Source Serif 4, Bangla in Noto Serif Bengali).
+TextStyle serifStep(TypeStep t) =>
+    serif(t.size, t.line, t.weight, spacing: t.trackingEm * t.size);
+
+/// Type scale (spec 1.2) on the Material roles.
 final appTextTheme = TextTheme(
-  displaySmall: serif(32, 40, 400, spacing: -0.3), // greeting
-  headlineLarge: serif(24, 30, 500, spacing: -0.2), // page titles
-  headlineSmall: serif(22, 28, 500),
-  titleLarge: dm(18, 24, 600),
-  titleMedium: dm(15, 21, 500),
-  titleSmall: dm(14, 20, 500),
-  bodyLarge: dm(16, 24, 400),
-  bodyMedium: dm(14, 20, 400),
-  bodySmall: dm(12, 17, 400),
-  labelLarge: dm(14, 18, 500),
-  labelMedium: dm(12, 16, 500),
-  labelSmall: dm(11, 14, 500),
+  displaySmall: sans(TypeScale.display), // greeting
+  headlineLarge: sans(TypeScale.title1), // screen titles
+  headlineSmall: sans(TypeScale.title1),
+  titleLarge: sans(TypeScale.title2), // sheet titles, section headers
+  titleMedium: sans(TypeScale.callout), // list rows
+  titleSmall: sans(TypeScale.callout),
+  bodyLarge: sans(TypeScale.body), // user messages, inputs
+  bodyMedium: dm(TypeScale.callout.size, TypeScale.callout.line, 400),
+  bodySmall: sans(TypeScale.caption), // timestamps, helper text
+  labelLarge: sans(TypeScale.callout), // buttons
+  labelMedium: dm(TypeScale.caption.size, TypeScale.caption.line, 500),
+  labelSmall: sans(TypeScale.overline),
 );
 
 /// Extra named styles.
 abstract final class AppText {
-  static final sectionTitle = dm(12, 16, 500, spacing: 0.1);
-  static final buttonPrimary = dm(15, 20, 500);
-  static final buttonOutline = dm(14, 20, 500);
-  static final pill = dm(11, 14, 600);
-  static final navLabel = dm(12, 16, 400);
+  static final display = sans(TypeScale.display);
+  static final title1 = sans(TypeScale.title1);
+  static final title2 = sans(TypeScale.title2);
+  static final body = sans(TypeScale.body);
+  static final callout = sans(TypeScale.callout);
+  static final caption = sans(TypeScale.caption);
+  static final overline = sans(TypeScale.overline);
 
-  /// Assistant replies: the serif at a reading size.
-  static final reply = serif(16.5, 27, 400);
-  static const code = TextStyle(
+  static final sectionTitle = sans(TypeScale.overline);
+  static final buttonPrimary = sans(TypeScale.callout);
+  static final buttonOutline = sans(TypeScale.callout);
+  static final buttonSmall = dm(TypeScale.caption.size, TypeScale.caption.line, 500);
+  static final pill = dm(TypeScale.caption.size, TypeScale.caption.line, 600);
+  static final navLabel = sans(TypeScale.caption);
+
+  /// AI replies: Body-serif 17/27.
+  static final reply = serifStep(TypeScale.bodySerif);
+  static final h1 = sans(TypeScale.h1);
+  static final h2 = sans(TypeScale.h2);
+  static final h3 = sans(TypeScale.h3);
+  static final code = TextStyle(
     fontFamily: Fonts.mono,
     fontFamilyFallback: Fonts.fallback,
-    fontSize: 13,
-    height: 20 / 13,
+    fontSize: TypeScale.code.size,
+    height: TypeScale.code.line / TypeScale.code.size,
   );
 }
 
@@ -225,10 +374,16 @@ double tracking(BuildContext context, double v) => isBangla(context) ? 0 : v;
 TextStyle fitted(BuildContext context, TextStyle st) =>
     isBangla(context) ? _forBangla(st)! : st;
 
-ThemeData buildTheme(Brightness brightness, {bool bangla = false}) {
+ThemeData buildTheme(
+  Brightness brightness, {
+  bool bangla = false,
+  int accent = 0,
+}) {
   final dark = brightness == Brightness.dark;
-  final s = dark ? darkScheme : lightScheme;
-  final app = dark ? AppColors.darkColors : AppColors.light;
+  final app = (dark ? AppColors.darkColors : AppColors.light).withAccent(
+    accent,
+  );
+  final s = schemeOf(app);
   final text = (bangla ? _banglaText(appTextTheme) : appTextTheme).apply(
     bodyColor: s.onSurface,
     displayColor: s.onSurface,
@@ -251,7 +406,7 @@ ThemeData buildTheme(Brightness brightness, {bool bangla = false}) {
     hoverColor: s.onSurface.withValues(alpha: 0.04),
     focusColor: s.onSurface.withValues(alpha: 0.06),
     extensions: [app],
-    iconTheme: IconThemeData(color: s.onSurface, size: Sizes.icon),
+    iconTheme: IconThemeData(color: app.text2, size: Sizes.icon),
     dividerTheme: DividerThemeData(
       color: s.outlineVariant,
       thickness: 1,
@@ -276,26 +431,28 @@ ThemeData buildTheme(Brightness brightness, {bool bangla = false}) {
         disabledBackgroundColor: app.surfaceVariant,
         disabledForegroundColor: s.onSurfaceVariant,
         minimumSize: const Size(0, Sizes.buttonPrimaryMinHeight),
-        padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-        shape: r(Radii.button),
+        padding: const EdgeInsets.symmetric(horizontal: Space.s20),
+        shape: r(Radii.rXl),
         textStyle: AppText.buttonPrimary,
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        foregroundColor: s.onSurface,
+        foregroundColor: app.text,
+        backgroundColor: app.surface2,
         minimumSize: const Size(0, Sizes.buttonOutlineMinHeight),
-        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-        shape: r(Radii.button),
-        side: BorderSide(color: app.buttonOutlineBorder),
+        padding: const EdgeInsets.symmetric(horizontal: Space.s20),
+        shape: r(Radii.rXl),
+        side: BorderSide(color: app.border),
         textStyle: AppText.buttonOutline,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: s.onSurface,
+        foregroundColor: app.accent,
         textStyle: text.labelLarge,
-        shape: r(Radii.button),
+        shape: r(Radii.rXl),
+        minimumSize: const Size(Sizes.touchTarget, Sizes.touchTarget),
       ),
     ),
     iconButtonTheme: IconButtonThemeData(
@@ -316,14 +473,28 @@ ThemeData buildTheme(Brightness brightness, {bool bangla = false}) {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(Radii.xs),
-        borderSide: BorderSide(color: dark ? Tone.nightText3 : Tone.text4),
+        borderSide: BorderSide(color: app.accent, width: Strokes.focus),
       ),
-      hintStyle: text.bodyLarge?.copyWith(color: s.onSurfaceVariant),
+      hintStyle: text.bodyLarge?.copyWith(color: app.text3),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(Radii.rMd),
+        borderSide: BorderSide(color: app.danger),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(Radii.rMd),
+        borderSide: BorderSide(color: app.danger, width: Strokes.focus),
+      ),
+      errorStyle: text.bodySmall?.copyWith(color: app.danger),
+      floatingLabelStyle: text.bodySmall?.copyWith(color: app.accent),
+      labelStyle: text.bodyLarge?.copyWith(color: app.text3),
       helperStyle: text.bodySmall?.copyWith(color: s.onSurfaceVariant),
       helperMaxLines: 4,
       filled: true,
-      fillColor: dark ? Tone.night3 : Colors.white,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      fillColor: app.surface,
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: Space.s16,
+        vertical: Space.s16 - 2,
+      ),
     ),
     textSelectionTheme: TextSelectionThemeData(
       cursorColor: s.primary,
@@ -332,14 +503,12 @@ ThemeData buildTheme(Brightness brightness, {bool bangla = false}) {
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
-        (st) => st.contains(WidgetState.selected) || !dark
-            ? Palette.white
-            : Tone.nightText2,
+        (st) => Palette.white,
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (st) => st.contains(WidgetState.selected)
-            ? Tone.link
-            : (dark ? Tone.night4 : Tone.hairline2),
+            ? app.accent
+            : app.surface3,
       ),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
@@ -366,7 +535,9 @@ ThemeData buildTheme(Brightness brightness, {bool bangla = false}) {
       backgroundColor: s.surfaceContainer,
       modalBackgroundColor: s.surfaceContainer,
       surfaceTintColor: Colors.transparent,
-      dragHandleColor: s.outline,
+      dragHandleColor: app.borderStrong,
+      dragHandleSize: const Size(Sizes.dragHandleW, Sizes.dragHandleH),
+      modalBarrierColor: app.overlay,
       showDragHandle: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.hero)),
@@ -384,11 +555,11 @@ ThemeData buildTheme(Brightness brightness, {bool bangla = false}) {
       labelStyle: text.labelLarge,
     ),
     checkboxTheme: CheckboxThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.rXs)),
       fillColor: WidgetStateProperty.resolveWith(
-        (st) => st.contains(WidgetState.selected) ? s.onSurface : null,
+        (st) => st.contains(WidgetState.selected) ? app.accent : null,
       ),
-      checkColor: WidgetStatePropertyAll(s.surface),
+      checkColor: WidgetStatePropertyAll(app.onAccent),
     ),
     drawerTheme: DrawerThemeData(
       backgroundColor: s.surfaceContainerLow,
@@ -397,11 +568,12 @@ ThemeData buildTheme(Brightness brightness, {bool bangla = false}) {
       shape: const RoundedRectangleBorder(),
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: s.inverseSurface,
-      contentTextStyle: text.bodyMedium?.copyWith(color: s.onInverseSurface),
-      actionTextColor: dark ? Tone.clay : Tone.clayBright,
+      backgroundColor: app.surface3,
+      contentTextStyle: text.labelLarge?.copyWith(color: app.text),
+      actionTextColor: app.accent,
+      elevation: 0,
       behavior: SnackBarBehavior.floating,
-      shape: r(Radii.button),
+      shape: r(Radii.rXl),
     ),
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(
@@ -424,8 +596,12 @@ ThemeData buildTheme(Brightness brightness, {bool bangla = false}) {
     ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
-        TargetPlatform.android: FadeScalePageTransitionsBuilder(),
-        TargetPlatform.iOS: FadeScalePageTransitionsBuilder(),
+        TargetPlatform.android: SlideParallaxPageTransitionsBuilder(),
+        TargetPlatform.iOS: SlideParallaxPageTransitionsBuilder(),
+        TargetPlatform.linux: SlideParallaxPageTransitionsBuilder(),
+        TargetPlatform.macOS: SlideParallaxPageTransitionsBuilder(),
+        TargetPlatform.windows: SlideParallaxPageTransitionsBuilder(),
+        TargetPlatform.fuchsia: SlideParallaxPageTransitionsBuilder(),
       },
     ),
   );
@@ -451,6 +627,51 @@ class FadeScalePageTransitionsBuilder extends PageTransitionsBuilder {
           begin: Motion.screenEnterScaleFrom,
           end: 1.0,
         ).animate(curved),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// Push navigation (spec 3.12): the new screen slides in from the right
+/// over Motion.slow while the one below moves a third of the way left
+/// (parallax). With reduced motion it is a short fade.
+class SlideParallaxPageTransitionsBuilder extends PageTransitionsBuilder {
+  const SlideParallaxPageTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => Motion.slow;
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (MediaQuery.maybeDisableAnimationsOf(context) ?? false) {
+      return FadeTransition(opacity: animation, child: child);
+    }
+    final inCurve = CurvedAnimation(
+      parent: animation,
+      curve: Motion.standard,
+      reverseCurve: Motion.accelerate,
+    );
+    final outCurve = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: Motion.standard,
+    );
+    return SlideTransition(
+      position: Tween(
+        begin: Offset.zero,
+        end: const Offset(-0.3, 0),
+      ).animate(outCurve),
+      child: SlideTransition(
+        position: Tween(
+          begin: const Offset(1, 0),
+          end: Offset.zero,
+        ).animate(inCurve),
         child: child,
       ),
     );

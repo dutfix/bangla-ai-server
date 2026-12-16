@@ -11,7 +11,7 @@ import '../widgets/model_sheet.dart';
 /// User settings. There is nothing to connect: the AI connection, the models
 /// and the default voice are set by the admin on the server.
 /// Shown in About; keep in step with pubspec.yaml.
-const appVersion = '1.1.0';
+const appVersion = '1.3.0';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.services});

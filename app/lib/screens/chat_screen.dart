@@ -412,6 +412,32 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 
   /// Profile when signed in, else the sign-in page.
+  /// The signed-in user's first name for the greeting, else empty.
+  String _firstName() {
+    final a = sv.account;
+    final u = (a != null && a.signedIn) ? a.user : null;
+    if (u == null) return '';
+    final n = u.name.trim();
+    return n.isEmpty ? '' : n.split(RegExp(r'\s+')).first;
+  }
+
+  /// The agent menu in the message box, where other apps put the model
+  /// choice. On a new chat it switches the agent; in a chat it starts a new
+  /// chat with the chosen one.
+  Future<void> _pickAgent(BuildContext context) async {
+    final id = await showAgentSheet(
+      context,
+      selected: sv.chat.agent.id,
+      inChat: sv.chat.messages.isNotEmpty,
+      onModel: hasModelChoice(sv.settings)
+          ? () => showModelSheet(context, sv.settings)
+          : null,
+    );
+    if (id == null || !mounted) return;
+    if (id == sv.chat.agent.id && sv.chat.messages.isNotEmpty) return;
+    sv.chat.newChatWith(id);
+  }
+
   void _openAccount() {
     final a = sv.account;
     if (a == null) return;
@@ -431,8 +457,13 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       agentsBadge: sv.agents.unseenTasks,
       account: sv.account,
       onAccount: _openAccount,
+      onFiles: () => _openAgents(tab: 1),
+      onCollapse: _wide ? () => setState(() => _sidebarOpen = false) : null,
     ),
   );
+
+  /// Whether the fixed sidebar is showing on wide screens.
+  bool _sidebarOpen = true;
 
   @override
   Widget build(BuildContext context) {
@@ -448,8 +479,27 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       body: wide
           ? Row(
               children: [
-                SizedBox(width: Layout.sidebarWidth, child: _sidebar()),
-                VerticalDivider(width: 1, color: s.outlineVariant),
+                AnimatedContainer(
+                  duration: const Duration(milliseconds: 220),
+                  curve: Curves.easeOutCubic,
+                  width: _sidebarOpen ? Layout.sidebarWidth + 1 : 0,
+                  child: ClipRect(
+                    child: OverflowBox(
+                      alignment: Alignment.centerLeft,
+                      minWidth: Layout.sidebarWidth + 1,
+                      maxWidth: Layout.sidebarWidth + 1,
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: Layout.sidebarWidth,
+                            child: _sidebar(),
+                          ),
+                          VerticalDivider(width: 1, color: s.outlineVariant),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
                 Expanded(child: body),
               ],
             )
@@ -464,6 +514,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         sv.settings,
         sv.readAloud,
         sv.agents,
+        ?sv.account,
       ]),
       builder: (context, _) {
         return LayoutBuilder(
@@ -498,7 +549,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             bottom: false,
             left: !wide,
             child: _TopBar(
-              wide: wide,
+              wide: wide && _sidebarOpen,
+              onShowSidebar: wide && !_sidebarOpen
+                  ? () => setState(() => _sidebarOpen = true)
+                  : null,
               model: hasModelChoice(sv.settings)
                   ? modelLabel(sv.settings.model, context.l10n)
                   : null,
@@ -529,8 +583,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           child: empty
               ? _Welcome(
                   agent: chat.agent,
-                  onAgent: (id) => sv.chat.newChatWith(id),
-                  onVoiceCall: sv.settings.voiceEnabled ? _voiceCall : null,
+                  name: _firstName(),
                   onSuggestion: (text) {
                     _input.text = text;
                     _input.selection = TextSelection.collapsed(
@@ -594,7 +647,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                           maxWidth: Layout.maxWidthPage,
                         ),
                         child: Padding(
-                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+                          padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
                           child: Composer(
                             key: _composerKey,
                             controller: _input,
@@ -610,6 +663,19 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                             onVoiceCall: sv.settings.voiceEnabled
                                 ? _voiceCall
                                 : null,
+                            agentName: chat.agent.nameFor(
+                              AgentText.of(context).en,
+                            ),
+                            onPickAgent: () => _pickAgent(context),
+                            onTools: hasModelChoice(sv.settings)
+                                ? () => showModelSheet(context, sv.settings)
+                                : null,
+                            hint: empty
+                                ? null
+                                : AgentText.of(context).t(
+                                    '${chat.agent.nameFor(false)}-কে উত্তর দিন…',
+                                    'Reply to ${chat.agent.nameFor(true)}…',
+                                  ),
                             maxLines: room < 300 ? 2 : (cramped ? 3 : 6),
                           ),
                         ),
@@ -672,6 +738,8 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   }
 }
 
+/// The top bar: the menu on the left, the chat's title in the middle (or
+/// the agent's name on a new chat), new chat on the right.
 class _TopBar extends StatelessWidget {
   const _TopBar({
     required this.wide,
@@ -684,6 +752,7 @@ class _TopBar extends StatelessWidget {
     required this.onAgents,
     this.onAgentPage,
     this.onCall,
+    this.onShowSidebar,
     this.tasksBadge = 0,
   });
 
@@ -692,11 +761,14 @@ class _TopBar extends StatelessWidget {
   final VoidCallback onAgents;
   final int tasksBadge;
 
-  /// Tapping the agent's name opens its page (Apps, Settings, memory).
+  /// Tapping the title opens the agent's page (Apps, memory, privacy).
   final VoidCallback? onAgentPage;
 
-  /// The call button, when voice is on.
+  /// The call, when voice is on (the button itself is in the message box).
   final VoidCallback? onCall;
+
+  /// Shows the hidden sidebar again on wide screens.
+  final VoidCallback? onShowSidebar;
 
   /// The model's display name, or null when users get no model picker.
   final String? model;
@@ -710,61 +782,67 @@ class _TopBar extends StatelessWidget {
     final s = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
     final w = AgentText.of(context);
-    final sub = (title != null && title!.isNotEmpty)
-        ? title!
-        : (model != null ? '${agent.roleFor(w.en)} · $model' : agent.roleFor(w.en));
+    final hasTitle = title != null && title!.isNotEmpty;
+    final label = hasTitle ? title! : agent.nameFor(w.en);
     return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 64),
+      constraints: const BoxConstraints(minHeight: 56),
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
         child: Row(
           children: [
-            if (!wide)
+            if (onShowSidebar != null)
+              IconButton(
+                key: const ValueKey('sidebar-expand'),
+                tooltip: context.l10n.chats,
+                onPressed: onShowSidebar,
+                icon: HeroIcon(HeroCustom.panelLeft, color: s.onSurfaceVariant),
+              )
+            else if (!wide)
               IconButton(
                 tooltip: context.l10n.chats,
                 onPressed: onMenu,
-                icon: const HeroIcon(HeroIcons.bars3),
+                icon: const HeroIcon(HeroCustom.menu),
               )
             else
               const SizedBox(width: 8),
             Expanded(
-              child: Center(
+              child: Align(
+                alignment: wide ? Alignment.centerLeft : Alignment.center,
                 child: Semantics(
                   button: true,
-                  label: '${agent.nameFor(w.en)}, ${w.t('এজেন্টের পাতা খুলুন', 'open agent page')}',
+                  label:
+                      '$label, ${w.t('এজেন্টের পাতা খুলুন', 'open agent page')}',
                   child: InkWell(
                     key: const ValueKey('agent-title'),
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(Radii.tile),
                     onTap: onAgentPage ?? onAgents,
                     onLongPress: onModel,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                      child: Column(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
+                      child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          AgentAvatar(agent: agent, size: 30),
-                          const SizedBox(height: 2),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  agent.nameFor(w.en),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.3),
-                                  style: t.labelLarge?.copyWith(fontWeight: FontWeight.w600),
-                                ),
-                              ),
-                              HeroIcon(HeroIcons.chevronRight, size: 12, color: s.onSurfaceVariant),
-                            ],
-                          ),
-                          Text(
-                              wide && sub.isNotEmpty ? sub : context.l10n.appName.toUpperCase(),
+                          Flexible(
+                            child: Text(
+                              label,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: t.labelSmall?.copyWith(color: s.onSurfaceVariant),
+                              textScaler: MediaQuery.textScalerOf(context)
+                                  .clamp(maxScaleFactor: 1.3),
+                              style: t.titleSmall?.copyWith(
+                                fontWeight: FontWeight.w500,
+                              ),
                             ),
+                          ),
+                          const SizedBox(width: 4),
+                          HeroIcon(
+                            HeroIcons.chevronDown,
+                            size: 14,
+                            color: s.onSurfaceVariant,
+                          ),
                         ],
                       ),
                     ),
@@ -772,21 +850,15 @@ class _TopBar extends StatelessWidget {
                 ),
               ),
             ),
-            if (onCall != null)
-              IconButton(
-                key: const ValueKey('topbar-call'),
-                tooltip: w.t('কল করুন', 'Call'),
-                onPressed: onCall,
-                icon: const HeroIcon(HeroIcons.phone),
-              ),
             IconButton(
               key: const ValueKey('open-agents'),
               tooltip: w.myAgents,
               onPressed: onAgents,
               icon: Badge(
                 isLabelVisible: tasksBadge > 0,
+                backgroundColor: s.primary,
                 label: Text('$tasksBadge'),
-                child: const HeroIcon(HeroIcons.squares2x2),
+                child: HeroIcon(HeroCustom.folder, color: s.onSurface),
               ),
             ),
             IconButton(
@@ -806,28 +878,38 @@ class _TopBar extends StatelessWidget {
   }
 }
 
+/// A new chat: the tiger mark and a greeting in the serif, with a few
+/// starters as outlined pills underneath.
 class _Welcome extends StatelessWidget {
   const _Welcome({
     required this.agent,
-    required this.onAgent,
-    this.onVoiceCall,
+    required this.name,
     required this.onSuggestion,
   });
 
   final Agent agent;
-  final ValueChanged<String> onAgent;
 
-  /// Null when the admin has voice off: no call card.
-  final VoidCallback? onVoiceCall;
+  /// The user's first name, or empty when signed out.
+  final String name;
   final ValueChanged<String> onSuggestion;
+
+  static String greeting(AgentText w, DateTime now) {
+    final h = now.hour;
+    if (h >= 5 && h < 12) return w.t('সুপ্রভাত', 'Good morning');
+    if (h >= 12 && h < 17) return w.t('শুভ অপরাহ্ন', 'Good afternoon');
+    if (h >= 17 && h < 21) return w.t('শুভ সন্ধ্যা', 'Good evening');
+    return w.t('শুভ রাত্রি', 'Hello, night owl');
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = Theme.of(context).colorScheme;
     final t = Theme.of(context).textTheme;
-    final l = context.l10n;
     final w = AgentText.of(context);
     final suggestions = agent.suggestionsFor(w.en);
+    final hello = greeting(w, DateTime.now());
+    final line = name.isEmpty ? hello : '$hello, $name';
+    final narrow = MediaQuery.sizeOf(context).width < 480;
     return LayoutBuilder(
       builder: (context, box) => SingleChildScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
@@ -837,98 +919,110 @@ class _Welcome extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: Layout.maxWidthPage),
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: Space.xxl,
+                  vertical: Space.gutter,
+                ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(child: AgentAvatar(agent: agent, size: 56)),
-                    const SizedBox(height: Space.gutter),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: Space.textInset,
-                      ),
-                      child: Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(text: w.hi(agent.nameFor(w.en))),
-                            const WidgetSpan(
-                              alignment: PlaceholderAlignment.middle,
-                              child: Padding(
-                                padding: EdgeInsets.only(left: 6, top: 6),
-                                child: TitleDot(),
-                              ),
-                            ),
-                          ],
-                        ),
+                    if (narrow) ...[
+                      const Center(child: AssistantAvatar(size: 44)),
+                      const SizedBox(height: Space.gutter),
+                      Text(
+                        line,
+                        key: const ValueKey('welcome-greeting'),
                         textAlign: TextAlign.center,
-                        style: t.displaySmall,
+                        style: t.displaySmall?.copyWith(fontSize: 28),
                       ),
-                    ),
-                    const SizedBox(height: Space.xs),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: Space.textInset,
-                      ),
-                      child: Text(
-                        // No voice call to point to while voice is off
-                        // (always on the web).
-                        '${agent.roleFor(w.en)} · ${agent.blurbFor(w.en)}',
-                        textAlign: TextAlign.center,
-                        style: t.bodyMedium?.copyWith(
-                          color: s.onSurfaceVariant,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: Space.gutter),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: Space.gutter,
-                      ),
-                      child: AgentPicker(
-                        selected: agent.id,
-                        onSelected: onAgent,
-                      ),
-                    ),
-                    const SizedBox(height: Space.xs),
-                    Text(
-                      w.allSame,
-                      textAlign: TextAlign.center,
-                      style: t.labelSmall?.copyWith(color: s.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: Space.gutter),
-                    if (onVoiceCall != null) ...[
-                      HeroCard(
-                        title: l.startVoiceCall,
-                        sub: l.startVoiceCallSub,
-                        icon: HeroCustom.waveform,
-                        onTap: onVoiceCall!,
-                      ),
-                      const SizedBox(height: Space.sm),
-                    ],
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: Space.gutter,
-                      ),
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
-                        spacing: Space.rowGap,
-                        runSpacing: Space.rowGap,
+                    ] else
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          for (final text in suggestions)
-                            ChipButton(
-                              label: text,
-                              icon: HeroIcons.sparkles,
-                              iconColor: agent.color,
-                              onPressed: () => onSuggestion(text),
+                          const AssistantAvatar(size: 40),
+                          const SizedBox(width: Space.ml),
+                          Flexible(
+                            child: Text(
+                              line,
+                              key: const ValueKey('welcome-greeting'),
+                              textAlign: TextAlign.center,
+                              style: t.displaySmall,
                             ),
+                          ),
                         ],
                       ),
+                    const SizedBox(height: Space.sm),
+                    Text(
+                      w.t(
+                        '${agent.nameFor(false)} · ${agent.roleFor(false)}',
+                        '${agent.nameFor(true)} · ${agent.roleFor(true)}',
+                      ),
+                      textAlign: TextAlign.center,
+                      style: t.bodyMedium?.copyWith(color: s.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: Space.xxl),
+                    Wrap(
+                      alignment: WrapAlignment.center,
+                      spacing: Space.sm,
+                      runSpacing: Space.sm,
+                      children: [
+                        for (final text in suggestions)
+                          _StarterPill(
+                            label: text,
+                            onTap: () => onSuggestion(text),
+                          ),
+                      ],
                     ),
                   ],
                 ),
               ),
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// An outlined starter pill under the greeting.
+class _StarterPill extends StatelessWidget {
+  const _StarterPill({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final s = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    return Material(
+      color: s.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(Radii.tile),
+        side: BorderSide(color: s.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              HeroIcon(HeroIcons.sparkles, size: 16, color: s.onSurfaceVariant),
+              const SizedBox(width: Space.s),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.labelLarge?.copyWith(
+                    color: s.onSurface.withValues(alpha: 0.85),
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

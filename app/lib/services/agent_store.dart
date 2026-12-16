@@ -747,7 +747,9 @@ class AgentStore extends ChangeNotifier {
       final h = _hash(it['data']);
       final old = _sync[id];
       if (old != null && old['h'] == h && old['del'] != true) return;
-      final u = old == null ? now : (now > (old['u'] as int) ? now : (old['u'] as int) + 1);
+      final u = old == null
+          ? now
+          : (now > (old['u'] as int) ? now : (old['u'] as int) + 1);
       _sync[id] = {'h': h, 'u': u, 'k': it['kind']};
       out.add({'id': id, 'kind': it['kind'], 'u': u, 'data': it['data']});
     });

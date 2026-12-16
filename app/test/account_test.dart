@@ -238,6 +238,8 @@ void main() {
       await tester.tap(find.byTooltip('চ্যাট').first);
       await settle(tester, 3);
       await tester.tap(find.byKey(const ValueKey('sidebar-account')));
+      await settle(tester, 2);
+      await tester.tap(find.byKey(const ValueKey('menu-account')));
       await settle(tester, 4);
       expect(find.text('স্বাগতম'), findsOneWidget);
 

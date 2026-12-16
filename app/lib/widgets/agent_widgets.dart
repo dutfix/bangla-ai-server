@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/l10n.dart';
 import '../models/agent.dart';
 import '../models/chat.dart';
+import '../theme/app_theme.dart';
 import '../theme/hero_icons.dart';
 import '../theme/tokens.dart';
 
@@ -144,7 +145,8 @@ HeroIconData toolIcon(String name) => switch (name) {
   _ => HeroIcons.cpuChip,
 };
 
-/// An agent's round avatar: its colour and its first letter.
+/// An agent's round avatar: a quiet warm disc with its first letter in the
+/// serif.
 class AgentAvatar extends StatelessWidget {
   const AgentAvatar({super.key, required this.agent, this.size = 30});
   final Agent agent;
@@ -152,26 +154,22 @@ class AgentAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = Theme.of(context).colorScheme;
     return Container(
       width: size,
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [agent.color, Color.lerp(agent.color, Colors.black, 0.35)!],
-        ),
+        color: s.surfaceContainerHighest,
       ),
       child: Text(
         agent.initial,
-        style: TextStyle(
-          color: Colors.white,
-          fontWeight: FontWeight.w700,
-          fontSize: size * 0.46,
-          height: 1.1,
-        ),
+        style: serif(
+          size * 0.46,
+          size * 0.52,
+          500,
+        ).copyWith(color: s.onSurface),
       ),
     );
   }
@@ -233,89 +231,128 @@ class ToolStepsView extends StatelessWidget {
   }
 }
 
-/// The four agents as cards to choose from on the welcome screen.
-class AgentPicker extends StatelessWidget {
-  const AgentPicker({
-    super.key,
-    required this.selected,
-    required this.onSelected,
-  });
-  final String selected;
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
-    final en = AgentText.of(context).en;
-    return LayoutBuilder(
-      builder: (context, box) {
-        final cols = box.maxWidth >= 560 ? 4 : 2;
-        final w = (box.maxWidth - (cols - 1) * Space.sm) / cols;
-        return Wrap(
-          spacing: Space.sm,
-          runSpacing: Space.sm,
-          children: [
-            for (final a in agents)
-              SizedBox(
-                width: w,
-                child: Semantics(
-                  button: true,
-                  selected: a.id == selected,
-                  child: Material(
-                    color: a.id == selected
-                        ? a.color.withValues(alpha: 0.14)
-                        : s.surfaceContainerLow,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(Radii.tile),
-                      side: BorderSide(
-                        color: a.id == selected ? a.color : s.outlineVariant,
-                        width: a.id == selected ? 1.6 : 1,
-                      ),
-                    ),
-                    clipBehavior: Clip.antiAlias,
+/// The agent menu, opened from the agent button in the message box (where
+/// chat apps keep their model menu). Returns the chosen agent's id.
+Future<String?> showAgentSheet(
+  BuildContext context, {
+  required String selected,
+  bool inChat = false,
+  VoidCallback? onModel,
+}) {
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (ctx) {
+      final s = Theme.of(ctx).colorScheme;
+      final t = Theme.of(ctx).textTheme;
+      final w = AgentText.of(ctx);
+      return SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+                  child: Text(w.chooseAgent, style: t.titleMedium),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+                  child: Text(
+                    inChat
+                        ? w.t(
+                            'অন্য এজেন্ট বাছলে নতুন চ্যাট শুরু হবে।',
+                            'Choosing another agent starts a new chat.',
+                          )
+                        : w.allSame,
+                    style: t.bodySmall?.copyWith(color: s.onSurfaceVariant),
+                  ),
+                ),
+                for (final a in agents)
+                  Semantics(
+                    button: true,
+                    selected: a.id == selected,
                     child: InkWell(
                       key: ValueKey('agent-${a.id}'),
-                      onTap: () => onSelected(a.id),
+                      borderRadius: BorderRadius.circular(Radii.tile),
+                      onTap: () => Navigator.pop(ctx, a.id),
                       child: Padding(
-                        padding: const EdgeInsets.all(Space.ml),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 10,
+                        ),
                         child: Row(
                           children: [
-                            AgentAvatar(agent: a, size: 34),
-                            const SizedBox(width: Space.sm),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    a.nameFor(en),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                    a.nameFor(w.en),
                                     style: t.titleSmall?.copyWith(
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                   Text(
-                                    a.roleFor(en),
-                                    maxLines: 1,
+                                    a.roleFor(w.en),
+                                    maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    style: t.labelSmall?.copyWith(
+                                    style: t.bodySmall?.copyWith(
                                       color: s.onSurfaceVariant,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
+                            if (a.id == selected)
+                              HeroIcon(
+                                HeroIcons.check,
+                                size: 18,
+                                color: s.primary,
+                              ),
                           ],
                         ),
                       ),
                     ),
                   ),
-                ),
-              ),
-          ],
-        );
-      },
-    );
-  }
+                if (onModel != null) ...[
+                  Divider(color: s.outlineVariant, indent: 16, endIndent: 16),
+                  InkWell(
+                    key: const ValueKey('agent-sheet-model'),
+                    borderRadius: BorderRadius.circular(Radii.tile),
+                    onTap: () {
+                      Navigator.pop(ctx);
+                      onModel();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(ctx.l10n.model, style: t.bodyMedium),
+                          ),
+                          HeroIcon(
+                            HeroIcons.chevronRight,
+                            size: 16,
+                            color: s.onSurfaceVariant,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    },
+  );
 }

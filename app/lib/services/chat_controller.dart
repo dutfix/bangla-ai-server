@@ -154,7 +154,10 @@ class ChatController extends ChangeNotifier implements CallSink {
         }
         return;
       }
-      if (a == 'image' || a == 'artifact' || a == 'approval' || a == 'code_run') {
+      if (a == 'image' ||
+          a == 'artifact' ||
+          a == 'approval' ||
+          a == 'code_run') {
         final card = Map<String, dynamic>.from(e)..remove('type');
         // A page or document is kept in Files; the card only points to it.
         if (a == 'artifact') {
@@ -346,11 +349,13 @@ class ChatController extends ChangeNotifier implements CallSink {
       }
       for (final card in m.cards) {
         if (card['action'] == 'artifact') {
-          text += '\n[made ${card['kind']} "${card['title']}" (id ${card['id']})]';
+          text +=
+              '\n[made ${card['kind']} "${card['title']}" (id ${card['id']})]';
         } else if (card['action'] == 'image') {
           text += '\n[made a picture: ${card['prompt']}]';
         } else if (card['action'] == 'approval') {
-          text += '\n[card: ${(card['card'] as Map?)?['title']}, ${card['status'] ?? 'pending'}]';
+          text +=
+              '\n[card: ${(card['card'] as Map?)?['title']}, ${card['status'] ?? 'pending'}]';
         }
       }
       if (out.isNotEmpty && out.last['role'] == role) {

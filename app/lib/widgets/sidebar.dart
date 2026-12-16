@@ -9,6 +9,7 @@ import '../theme/tokens.dart';
 import 'agent_widgets.dart';
 import 'account_widgets.dart';
 import 'components.dart';
+import 'message_tile.dart' show AssistantAvatar;
 
 /// Chat history: new chat, search, chats grouped by day, rename and delete,
 /// and links to Voices and Settings.
@@ -25,6 +26,8 @@ class ChatSidebar extends StatefulWidget {
     this.agentsBadge = 0,
     this.account,
     this.onAccount,
+    this.onFiles,
+    this.onCollapse,
   });
 
   final ChatStore store;
@@ -45,6 +48,12 @@ class ChatSidebar extends StatefulWidget {
 
   /// Opens the profile (signed in) or the sign-in page (signed out).
   final VoidCallback? onAccount;
+
+  /// Opens the saved files and pages (the notes tab of the agents' page).
+  final VoidCallback? onFiles;
+
+  /// Closes the drawer, or hides the fixed sidebar on wide screens.
+  final VoidCallback? onCollapse;
 
   @override
   State<ChatSidebar> createState() => _ChatSidebarState();
@@ -144,31 +153,17 @@ class _ChatSidebarState extends State<ChatSidebar> {
         right: false,
         child: LayoutBuilder(
           builder: (context, box) {
-            // On short screens (phones in landscape) the links scroll with
-            // the list instead of taking fixed space.
+            // On short screens (phones in landscape) everything scrolls
+            // together instead of the links taking fixed space.
             final compact = box.maxHeight < 520;
-            final footer = [
-              if (widget.onAgents != null)
-                _footerRow(
-                  icon: HeroIcons.squares2x2,
-                  accent: Accent.green,
-                  label: widget.agentsBadge > 0
-                      ? '${AgentText.of(context).myAgents} (${widget.agentsBadge})'
-                      : AgentText.of(context).myAgents,
-                  onTap: widget.onAgents!,
-                ),
-              if (widget.account != null && widget.onAccount != null)
+            final footer = <Widget>[
+              if (widget.account != null)
                 ListenableBuilder(
                   listenable: widget.account!,
-                  builder: (context, _) => _accountRow(widget.account!),
-                ),
-              _footerRow(
-                icon: HeroIcons.cog6Tooth,
-                accent: Accent.flagRed,
-                label: context.l10n.settings,
-                onTap: widget.onSettings,
-              ),
-              const SizedBox(height: Space.sm),
+                  builder: (context, _) => _accountRow(widget.account),
+                )
+              else
+                _accountRow(null),
             ];
             if (compact) {
               return ListenableBuilder(
@@ -206,54 +201,187 @@ class _ChatSidebarState extends State<ChatSidebar> {
     );
   }
 
-  List<Widget> _header() => [
-    PageTitle(title: context.l10n.appName, maxLines: 1),
-    Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-      child: PrimaryButton(
-        label: context.l10n.newChat,
-        icon: HeroIcons.pencilSquare,
-        expand: true,
-        onPressed: widget.onNewChat,
+  List<Widget> _header() {
+    final s = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    final w = AgentText.of(context);
+    return [
+      // Brand row: the sidebar toggle and the name in the serif.
+      Padding(
+        padding: const EdgeInsets.fromLTRB(6, 8, 8, 6),
+        child: Row(
+          children: [
+            if (widget.onCollapse != null)
+              IconButton(
+                key: const ValueKey('sidebar-collapse'),
+                tooltip: w.t('সাইডবার বন্ধ', 'Close sidebar'),
+                onPressed: widget.onCollapse,
+                icon: HeroIcon(
+                  HeroCustom.panelLeft,
+                  size: 20,
+                  color: s.onSurfaceVariant,
+                ),
+              )
+            else
+              const SizedBox(width: 10),
+            const SizedBox(width: 2),
+            const AssistantAvatar(size: 24),
+            const SizedBox(width: Space.sm),
+            Expanded(
+              child: Text(
+                context.l10n.appName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t.headlineSmall?.copyWith(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-    SearchField(
-      hint: context.l10n.searchChats,
-      onChanged: (v) => setState(() => _query = v),
-    ),
-  ];
+      Padding(
+        padding: const EdgeInsets.only(bottom: Space.xs),
+        child: SearchField(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          hint: context.l10n.searchChats,
+          onChanged: (v) => setState(() => _query = v),
+        ),
+      ),
+      _navRow(
+        key: const ValueKey('sidebar-new-chat'),
+        leading: Container(
+          width: 26,
+          height: 26,
+          decoration: BoxDecoration(color: s.primary, shape: BoxShape.circle),
+          child: const Center(
+            child: HeroIcon(HeroIcons.plus, size: 16, color: Palette.white),
+          ),
+        ),
+        label: context.l10n.newChat,
+        strong: true,
+        onTap: widget.onNewChat,
+      ),
+      if (widget.onAgents != null)
+        _navRow(
+          key: const ValueKey('sidebar-agents'),
+          icon: HeroCustom.folder,
+          label: w.myAgents,
+          badge: widget.agentsBadge,
+          onTap: widget.onAgents!,
+        ),
+      if (widget.onFiles != null)
+        _navRow(
+          key: const ValueKey('sidebar-files'),
+          icon: HeroCustom.shapes,
+          label: w.t('ফাইল ও পাতা', 'Files & pages'),
+          onTap: widget.onFiles!,
+        ),
+    ];
+  }
 
-  Widget _accountRow(AccountStore a) {
+  /// One link at the top of the sidebar: a line icon and a label.
+  Widget _navRow({
+    Key? key,
+    HeroIconData? icon,
+    Widget? leading,
+    required String label,
+    required VoidCallback onTap,
+    bool strong = false,
+    int badge = 0,
+  }) {
+    final s = Theme.of(context).colorScheme;
+    final t = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+      child: InkWell(
+        key: key,
+        borderRadius: BorderRadius.circular(Radii.tile),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 26,
+                height: 26,
+                child: Center(
+                  child:
+                      leading ?? HeroIcon(icon!, size: 20, color: s.onSurface),
+                ),
+              ),
+              const SizedBox(width: Space.m),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.bodyMedium?.copyWith(
+                    fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
+                    color: strong ? s.primary : s.onSurface,
+                  ),
+                ),
+              ),
+              if (badge > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: s.primary,
+                    borderRadius: BorderRadius.circular(Radii.pill),
+                  ),
+                  child: Text(
+                    localDigits('$badge', context.l10n.localeName),
+                    style: t.labelSmall?.copyWith(color: Palette.white),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The account at the foot of the sidebar; it opens a small menu with the
+  /// profile (or sign-in) and Settings.
+  Widget _accountRow(AccountStore? a) {
     final t = Theme.of(context).textTheme;
     final s = Theme.of(context).colorScheme;
-    final u = a.signedIn ? a.user : null;
+    final w = AgentText.of(context);
+    final u = (a != null && a.signedIn) ? a.user : null;
+    final name = u == null
+        ? context.l10n.sidebarSignIn
+        : (u.name.isNotEmpty ? u.name : u.email);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
       child: InkWell(
         key: const ValueKey('sidebar-account'),
         borderRadius: BorderRadius.circular(Radii.tile),
-        onTap: widget.onAccount,
+        onTap: () => _accountMenu(u != null),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           child: Row(
             children: [
-              AccountAvatar(account: u, size: 36),
-              const SizedBox(width: Space.l),
+              AccountAvatar(account: u, size: 32),
+              const SizedBox(width: Space.m),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      u == null
-                          ? context.l10n.sidebarSignIn
-                          : (u.name.isNotEmpty ? u.name : u.email),
-                      style: t.titleMedium,
+                      name,
+                      style: t.titleSmall,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     Text(
-                      u == null ? context.l10n.sidebarSignInSub : u.email,
+                      u == null
+                          ? context.l10n.sidebarSignInSub
+                          : w.t('ফ্রি প্ল্যান', 'Free plan'),
                       style: t.bodySmall?.copyWith(color: s.onSurfaceVariant),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -262,8 +390,8 @@ class _ChatSidebarState extends State<ChatSidebar> {
                 ),
               ),
               HeroIcon(
-                HeroIcons.chevronRight,
-                size: 18,
+                HeroIcons.chevronUp,
+                size: 16,
                 color: s.onSurfaceVariant,
               ),
             ],
@@ -273,30 +401,43 @@ class _ChatSidebarState extends State<ChatSidebar> {
     );
   }
 
-  Widget _footerRow({
-    required HeroIconData icon,
-    required Color accent,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    final t = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(Radii.tile),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-          child: Row(
-            children: [
-              IconBadge(icon: icon, accent: accent),
-              const SizedBox(width: Space.l),
-              Expanded(child: Text(label, style: t.titleMedium)),
-            ],
-          ),
+  Future<void> _accountMenu(bool signedIn) async {
+    final w = AgentText.of(context);
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      builder: (ctx) => SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (widget.onAccount != null)
+              SettingRow(
+                key: const ValueKey('menu-account'),
+                icon: HeroIcons.userCircle,
+                accent: Accent.green,
+                title: signedIn
+                    ? w.t('প্রোফাইল', 'Profile')
+                    : ctx.l10n.sidebarSignIn,
+                showChevron: false,
+                onTap: () => Navigator.pop(ctx, 'account'),
+              ),
+            SettingRow(
+              key: const ValueKey('menu-settings'),
+              icon: HeroIcons.cog6Tooth,
+              accent: Accent.green,
+              title: ctx.l10n.settings,
+              showChevron: false,
+              onTap: () => Navigator.pop(ctx, 'settings'),
+            ),
+            const SizedBox(height: Space.sm),
+          ],
         ),
       ),
     );
+    if (!mounted) return;
+    if (choice == 'account') widget.onAccount?.call();
+    if (choice == 'settings') widget.onSettings();
   }
 
   List<Widget> _items(ColorScheme s, TextTheme t) {
@@ -316,12 +457,11 @@ class _ChatSidebarState extends State<ChatSidebar> {
         ),
       ];
     }
-    final now = DateTime.now();
     final items = <Widget>[];
     String? group;
     for (final h in hits) {
       final g = _query.isEmpty
-          ? groupOf(h.conversation.updated, now, context.l10n)
+          ? AgentText.of(context).t('সাম্প্রতিক', 'Recents')
           : context.l10n.results;
       if (g != group) {
         group = g;
@@ -338,16 +478,14 @@ class _ChatSidebarState extends State<ChatSidebar> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
       child: Material(
-        color: selected
-            ? s.primary.withValues(alpha: Alphas.selectedRow)
-            : Colors.transparent,
+        color: selected ? s.surfaceContainerHighest : Colors.transparent,
         borderRadius: BorderRadius.circular(Radii.tile),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => widget.onOpen(c),
           onLongPress: () => _menu(c),
           child: Padding(
-            padding: const EdgeInsets.only(left: 12, top: 4, bottom: 4),
+            padding: const EdgeInsets.only(left: 10, top: 0, bottom: 0),
             child: Row(
               children: [
                 Expanded(
@@ -358,9 +496,7 @@ class _ChatSidebarState extends State<ChatSidebar> {
                         chatTitle(c.title, context.l10n),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: t.titleSmall?.copyWith(
-                          color: selected ? s.primary : s.onSurface,
-                        ),
+                        style: t.bodyMedium?.copyWith(color: s.onSurface),
                       ),
                       if (h.snippet != null)
                         Text(
@@ -378,7 +514,7 @@ class _ChatSidebarState extends State<ChatSidebar> {
                   tooltip: context.l10n.chatOptions,
                   icon: HeroIcon(
                     HeroIcons.ellipsisHorizontal,
-                    size: 20,
+                    size: 18,
                     color: s.onSurfaceVariant,
                   ),
                   onSelected: (v) {

@@ -14,7 +14,7 @@
  */
 'use strict';
 
-const CACHE = 'bangla-ai-shell-v2';
+const CACHE = 'bangla-ai-shell-v3';
 
 // Small core of the shell. The rest (engine, fonts, assets) is added from the
 // page after it loads, or the first time it is fetched while this worker runs.

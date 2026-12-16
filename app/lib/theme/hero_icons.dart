@@ -5,7 +5,15 @@ part 'hero_icons_data.dart';
 
 /// One Heroicons v2 glyph: its SVG path data on the 24px grid.
 class HeroIconData {
-  const HeroIconData(this.paths, {this.solid = false, this.custom});
+  const HeroIconData(
+    this.paths, {
+    this.solid = false,
+    this.custom,
+    this.stroke = 1.5,
+  });
+
+  /// Line width on the 24px grid.
+  final double stroke;
   final List<String> paths;
 
   /// Solid icons are filled (even-odd); outline icons are stroked at 1.5px
@@ -21,6 +29,39 @@ abstract final class HeroCustom {
   /// Audio waveform: five rounded bars, outline style.
   static const waveform = HeroIconData([
     'M4.5 10.5v3M8.25 7.5v9M12 4.5v15M15.75 7.5v9M19.5 10.5v3',
+  ]);
+
+  /// Sidebar toggle: a window with a side panel.
+  static const panelLeft = HeroIconData([
+    'M3.75 6A2.25 2.25 0 0 1 6 3.75h12A2.25 2.25 0 0 1 20.25 6v12A2.25 2.25 0 0 1 18 20.25H6A2.25 2.25 0 0 1 3.75 18V6Z',
+    'M9.75 3.75v16.5',
+  ]);
+
+  /// Two-line menu, the short line below.
+  static const menu = HeroIconData(['M3.75 8.25h16.5', 'M3.75 15.75h10.5']);
+
+  /// Tools: two sliders.
+  static const sliders = HeroIconData([
+    'M3.75 7.5h9.75M18.75 7.5h1.5M3.75 16.5h1.5M10.5 16.5h9.75',
+    'M15.75 9.75a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5Z',
+    'M7.5 18.75a2.25 2.25 0 1 0 0-4.5 2.25 2.25 0 0 0 0 4.5Z',
+  ]);
+
+  /// Thick up arrow for the send button.
+  static const send = HeroIconData([
+    'M12 19.5v-15M5.25 11.25 12 4.5l6.75 6.75',
+  ], stroke: 2.25);
+
+  /// A project folder.
+  static const folder = HeroIconData([
+    'M3 7.5A2.25 2.25 0 0 1 5.25 5.25h3.88a1.5 1.5 0 0 1 1.06.44l1.37 1.37a1.5 1.5 0 0 0 1.06.44h6.13A2.25 2.25 0 0 1 21 9.75v7.5a2.25 2.25 0 0 1-2.25 2.25H5.25A2.25 2.25 0 0 1 3 17.25V7.5Z',
+  ]);
+
+  /// Artifacts: overlapping shapes.
+  static const shapes = HeroIconData([
+    'M9 3.75 4.5 11.25h9L9 3.75Z',
+    'M17.25 15.75a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z',
+    'M14.25 4.5h5.25v5.25h-5.25z',
   ]);
 
   /// Plain record dot (solid).
@@ -107,7 +148,7 @@ class _HeroPainter extends CustomPainter {
     } else {
       paint
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.5
+        ..strokeWidth = icon.stroke
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round;
     }

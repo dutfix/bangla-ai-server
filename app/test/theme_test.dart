@@ -8,22 +8,28 @@ import 'package:omni_voice_call/widgets/components.dart';
 import 'package:omni_voice_call/widgets/markdown_view.dart';
 
 void main() {
-  test('theme uses the Bangladesh flag roles and type scale', () {
+  test('theme uses warm paper, the clay accent and the type pairing', () {
     final light = buildTheme(Brightness.light);
     final dark = buildTheme(Brightness.dark);
-    expect(light.colorScheme.primary, Palette.green);
-    expect(light.colorScheme.secondary, Palette.red);
-    expect(dark.colorScheme.primary, Palette.greenBright);
-    expect(light.textTheme.headlineLarge!.fontFamily, Fonts.display);
-    expect(light.textTheme.headlineLarge!.fontSize, 21);
+    expect(light.colorScheme.primary, Tone.clay);
+    expect(light.colorScheme.surface, Tone.paper);
+    expect(dark.colorScheme.primary, Tone.clayBright);
+    expect(dark.colorScheme.surface, Tone.night);
+    // Titles and greetings in the serif, the interface in the sans.
+    expect(light.textTheme.headlineLarge!.fontFamily, Fonts.serif);
+    expect(light.textTheme.displaySmall!.fontFamily, Fonts.serif);
+    expect(light.textTheme.headlineLarge!.fontSize, 24);
     expect(light.textTheme.bodyLarge!.fontFamily, Fonts.body);
+    expect(AppText.reply.fontFamily, Fonts.serif);
+    expect(AppText.reply.fontFamilyFallback, contains(Fonts.banglaSerif));
+    // Primary buttons are ink on paper, paper on charcoal.
     expect(
       light.filledButtonTheme.style!.backgroundColor!.resolve({}),
-      Palette.green,
+      Tone.text,
     );
     expect(
       dark.filledButtonTheme.style!.backgroundColor!.resolve({}),
-      Palette.greenBright,
+      Tone.nightText,
     );
   });
 
@@ -66,10 +72,7 @@ void main() {
         ),
       );
       await tester.pump(const Duration(milliseconds: 300));
-      expect(
-        find.textContaining('SETTINGS', findRichText: true),
-        findsOneWidget,
-      );
+      expect(find.text('Settings'), findsOneWidget);
       expect(find.text('Copy'), findsOneWidget);
       expect(find.text('dart'), findsOneWidget);
       expect(tester.takeException(), isNull);

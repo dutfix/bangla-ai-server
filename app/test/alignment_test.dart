@@ -13,6 +13,8 @@ import 'package:omni_voice_call/screens/settings_screen.dart';
 import 'package:omni_voice_call/screens/voice_mode_screen.dart';
 import 'package:omni_voice_call/services/call_controller.dart';
 
+import 'package:omni_voice_call/theme/tokens.dart';
+
 import 'support/rig.dart';
 
 const shortUser = 'হাই';
@@ -120,15 +122,16 @@ void main() {
             ),
           );
           final list = tester.getRect(listFinder);
-          final column = list.width.clamp(0, 760.0);
+          final column = list.width.clamp(0, Layout.maxWidthPage);
           final colLeft = list.left + (list.width - column) / 2;
           final colRight = colLeft + column;
-          final inner = column - 2 * 18; // the list's side padding
+          const side = ChatLayout.side;
+          final inner = column - 2 * side; // the list's side padding
 
           // Short message: a small bubble flush with the right edge.
           final shortBubble = tester.getRect(bubbleOf(find.text(su)));
           expect(
-            (colRight - 18 - shortBubble.right).abs(),
+            (colRight - side - shortBubble.right).abs(),
             lessThan(1),
             reason: 'short bubble $shortBubble, column $colLeft-$colRight',
           );
@@ -139,13 +142,17 @@ void main() {
 
           // Short reply: starts at the left edge.
           final r = tester.getRect(find.text(sr));
-          expect((r.left - (colLeft + 18 + 14)).abs(), lessThan(2), reason: '$r');
+          expect(
+            (r.left - (colLeft + side + 2)).abs(),
+            lessThan(2),
+            reason: '$r',
+          );
           expect(r.right, lessThan(colLeft + column / 2 + 40));
 
           // The "voice call" tag of a spoken message sits on its side too.
           final l10n = lookupAppLocalizations(Locale(lang));
           final tagRect = tester.getRect(find.text(l10n.voiceCall).first);
-          expect((colRight - 18 - tagRect.right).abs(), lessThan(1));
+          expect((colRight - side - tagRect.right).abs(), lessThan(1));
 
           // Long message: flush right, at most 80% wide, wrapped inside.
           final longFinder = find.text(longUser);
@@ -156,8 +163,11 @@ void main() {
           );
           await settle(tester);
           final longBubble = tester.getRect(bubbleOf(longFinder));
-          expect((colRight - 18 - longBubble.right).abs(), lessThan(1));
-          expect(longBubble.width, lessThanOrEqualTo(inner * 0.8 + 0.5));
+          expect((colRight - side - longBubble.right).abs(), lessThan(1));
+          expect(
+            longBubble.width,
+            lessThanOrEqualTo(inner * ChatLayout.userBubbleMax + 0.5),
+          );
           expect(longBubble.width, greaterThan(inner * 0.7));
           final longText = tester.getRect(longFinder);
           expect((longText.left - longBubble.left - 16).abs(), lessThan(1));
@@ -172,7 +182,11 @@ void main() {
           );
           await settle(tester);
           final lr = tester.getRect(longR.first);
-          expect((lr.left - (colLeft + 18 + 14)).abs(), lessThan(2), reason: '$lr');
+          expect(
+            (lr.left - (colLeft + side + 2)).abs(),
+            lessThan(2),
+            reason: '$lr',
+          );
 
           await tester.pumpWidget(const SizedBox());
           await tester.pump(const Duration(seconds: 3));

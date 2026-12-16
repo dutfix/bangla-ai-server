@@ -191,21 +191,11 @@ Future<void> loadFonts() async {
     await l.load();
   }
 
-  final fonts = Directory('assets/fonts')
-      .listSync()
-      .map((e) => e.uri.pathSegments.last)
-      .toList();
-  await font('DM Sans', ['DMSans.ttf']);
+  await font('Hanken Grotesk', ['HankenGrotesk.ttf']);
+  await font('Source Serif 4', ['SourceSerif4.ttf']);
   await font('Noto Sans Bengali', ['NotoSansBengali.ttf']);
-  await font('Hind Siliguri', [
-    for (final f in fonts)
-      if (f.startsWith('HindSiliguri')) f,
-  ]);
-  await font('Anton', ['Anton-Regular.ttf']);
-  await font('DM Mono', [
-    for (final f in fonts)
-      if (f.startsWith('DMMono')) f,
-  ]);
+  await font('Noto Serif Bengali', ['NotoSerifBengali.ttf']);
+  await font('JetBrains Mono', ['JetBrainsMono.ttf']);
 }
 
 /// Saves the current screen as a PNG under [dir] when [dir] is set.

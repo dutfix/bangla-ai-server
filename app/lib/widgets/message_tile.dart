@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../l10n/l10n.dart';
 import '../models/chat.dart';
+import '../theme/app_theme.dart' show AppText;
 import '../theme/hero_icons.dart';
 import '../theme/tokens.dart';
 import 'agent_widgets.dart';
@@ -134,12 +135,7 @@ class _MessageTileState extends State<MessageTile> {
                 ),
                 decoration: BoxDecoration(
                   color: s.primaryContainer,
-                  borderRadius: const BorderRadius.only(
-                    topLeft: Radius.circular(Radii.card),
-                    topRight: Radius.circular(Radii.card),
-                    bottomLeft: Radius.circular(Radii.card),
-                    bottomRight: Radius.circular(6),
-                  ),
+                  borderRadius: BorderRadius.circular(Radii.card),
                 ),
                 child: SelectableText(
                   m.text,
@@ -183,7 +179,7 @@ class _MessageTileState extends State<MessageTile> {
       decoration: BoxDecoration(
         color: s.surfaceContainer,
         borderRadius: BorderRadius.circular(Radii.card),
-        border: Border.all(color: s.primary, width: 2),
+        border: Border.all(color: s.outline),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -253,11 +249,9 @@ class _MessageTileState extends State<MessageTile> {
             ),
           if (m.tools.isNotEmpty) ToolStepsView(steps: m.tools),
           if (waiting)
-            const _AgentBubble(
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: 6),
-                child: TypingDots(),
-              ),
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+              child: ThinkingMark(),
             )
           else if (m.text.isNotEmpty)
             _AgentBubble(
@@ -378,32 +372,17 @@ class _MessageTileState extends State<MessageTile> {
 }
 
 /// The AI's mark: the Bangla AI tiger logo in a circle.
-/// The agent's side of the thread: a soft bubble on the left, like a
-/// messaging app, at most 85% of the width.
+/// The agent's side of the thread: plain text on the page, full width of
+/// the reading column, no bubble, set in the serif.
 class _AgentBubble extends StatelessWidget {
   const _AgentBubble({required this.child});
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final s = Theme.of(context).colorScheme;
-    return LayoutBuilder(
-      builder: (context, box) => ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: box.maxWidth * 0.85),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-          decoration: BoxDecoration(
-            color: s.surfaceContainerHigh,
-            borderRadius: const BorderRadius.only(
-              topLeft: Radius.circular(20),
-              topRight: Radius.circular(20),
-              bottomRight: Radius.circular(20),
-              bottomLeft: Radius.circular(6),
-            ),
-          ),
-          child: child,
-        ),
-      ),
+    return Padding(
+      padding: const EdgeInsets.only(left: 2, right: 8),
+      child: DefaultTextStyle.merge(style: AppText.reply, child: child),
     );
   }
 }
@@ -435,6 +414,51 @@ class AssistantAvatar extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// While a reply is on its way: the tiger mark breathing gently.
+class ThinkingMark extends StatefulWidget {
+  const ThinkingMark({super.key});
+
+  @override
+  State<ThinkingMark> createState() => _ThinkingMarkState();
+}
+
+class _ThinkingMarkState extends State<ThinkingMark>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: Motion.orbBreathe,
+  )..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    return Semantics(
+      label: tr(context, 'ভাবছে', 'Thinking'),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          ScaleTransition(
+            scale: reduce
+                ? const AlwaysStoppedAnimation(1.0)
+                : Tween(begin: 0.86, end: 1.0).animate(
+                    CurvedAnimation(parent: _c, curve: Curves.easeInOut),
+                  ),
+            child: const AssistantAvatar(size: 26),
+          ),
+          const SizedBox(width: 10),
+          const TypingDots(),
+        ],
       ),
     );
   }

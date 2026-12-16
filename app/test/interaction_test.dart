@@ -125,7 +125,9 @@ void main() {
         // Settings: theme, model sheet, back.
         await tester.tap(find.byTooltip(bn.chats).first);
         await settle(tester);
-        await tester.tap(find.text(bn.settings));
+        await tester.tap(find.byKey(const ValueKey('sidebar-account')));
+        await settle(tester);
+        await tester.tap(find.byKey(const ValueKey('menu-settings')));
         await settle(tester);
         expect(find.byType(SettingsScreen), findsOneWidget);
         await tester.tap(find.text(bn.model).first);
@@ -149,7 +151,10 @@ void main() {
         await settle(tester);
         expect(sv.chat.current, isNull);
 
-        // Choosing an agent changes the welcome and the suggestions.
+        // Choosing an agent (the menu in the message box) changes the
+        // welcome and the suggestions.
+        await tester.tap(find.byKey(const ValueKey('composer-agent')));
+        await settle(tester);
         await tester.ensureVisible(find.byKey(const ValueKey('agent-rongon')));
         await settle(tester);
         await tester.tap(find.byKey(const ValueKey('agent-rongon')));

@@ -90,7 +90,7 @@ void main() {
 
       final bn = lookupAppLocalizations(const Locale('bn'));
       // Empty state, message box and header are all there.
-      expect(find.text(bn.appName.toUpperCase()), findsWidgets);
+      expect(find.byKey(const ValueKey('welcome-greeting')), findsOneWidget);
       expect(find.byType(Composer), findsOneWidget);
       expect(find.text(bn.messageHint), findsOneWidget);
       expect(find.byType(ErrorWidget), findsNothing);

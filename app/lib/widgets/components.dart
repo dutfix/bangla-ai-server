@@ -294,15 +294,20 @@ class IconBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    // Monochrome line icons, as in the reference look: colour only for
+    // danger (red) and warnings (amber).
+    final s = Theme.of(context).colorScheme;
+    final keep = accent == Accent.red || accent == Accent.amber;
+    return SizedBox(
       width: size,
       height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: Alphas.iconBadge),
-        borderRadius: BorderRadius.circular(radius),
+      child: Center(
+        child: HeroIcon(
+          icon,
+          size: iconSize,
+          color: keep ? accent : s.onSurfaceVariant,
+        ),
       ),
-      child: HeroIcon(icon, size: iconSize, color: accent),
     );
   }
 }
@@ -489,11 +494,11 @@ class SectionTitle extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              text.toUpperCase(),
+              text,
               style: fitted(
                 context,
                 AppText.sectionTitle,
-              ).copyWith(color: s.primary),
+              ).copyWith(color: s.onSurfaceVariant),
             ),
           ),
           ?trailing,
@@ -509,14 +514,8 @@ class TitleDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: Sizes.titleDot,
-      height: Sizes.titleDot,
-      decoration: const BoxDecoration(
-        gradient: Brushes.primary,
-        shape: BoxShape.circle,
-      ),
-    );
+    // The look has no title dot; kept as an empty box for old call sites.
+    return const SizedBox.shrink();
   }
 }
 
@@ -568,19 +567,8 @@ class PageTitle extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(text: title.toUpperCase()),
-                      const WidgetSpan(
-                        alignment: PlaceholderAlignment.middle,
-                        child: Padding(
-                          padding: EdgeInsets.only(left: 6, top: 3),
-                          child: TitleDot(),
-                        ),
-                      ),
-                    ],
-                  ),
+                Text(
+                  title,
                   maxLines: maxLines,
                   overflow: TextOverflow.ellipsis,
                   style: t.headlineLarge?.copyWith(color: s.onSurface),
@@ -772,11 +760,12 @@ class _SearchFieldState extends State<SearchField> {
     final s = Theme.of(context).colorScheme;
     final border = OutlineInputBorder(
       borderRadius: BorderRadius.circular(Radii.button),
-      borderSide: BorderSide(color: s.outline),
+      borderSide: BorderSide(color: s.outlineVariant),
     );
     return Padding(
       padding: widget.padding,
       child: TextField(
+        style: Theme.of(context).textTheme.bodyMedium,
         controller: _c,
         maxLines: 1,
         textInputAction: TextInputAction.search,
@@ -790,8 +779,11 @@ class _SearchFieldState extends State<SearchField> {
           hintMaxLines: 1,
           border: border,
           enabledBorder: border,
+          filled: true,
+          fillColor: s.surfaceContainerLowest,
+          contentPadding: const EdgeInsets.symmetric(vertical: 10),
           focusedBorder: border.copyWith(
-            borderSide: BorderSide(color: s.primary, width: 2),
+            borderSide: BorderSide(color: s.outline),
           ),
           prefixIcon: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -931,12 +923,15 @@ class HeroCard extends StatelessWidget {
       ),
       child: Pressable(
         child: Material(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(Radii.hero),
-          ),
           clipBehavior: Clip.antiAlias,
+          color: Theme.of(context).colorScheme.surfaceContainer,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(Radii.card),
+            side: BorderSide(
+              color: Theme.of(context).colorScheme.outlineVariant,
+            ),
+          ),
           child: Ink(
-            decoration: const BoxDecoration(gradient: Brushes.primary),
             child: InkWell(
               onTap: onTap,
               child: Padding(
@@ -947,15 +942,14 @@ class HeroCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            title,
-                            style: t.titleLarge?.copyWith(color: Palette.white),
-                          ),
+                          Text(title, style: t.titleMedium),
                           const SizedBox(height: Space.xs),
                           Text(
                             sub,
                             style: t.bodyMedium?.copyWith(
-                              color: Palette.white.withValues(alpha: 0.95),
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .onSurfaceVariant,
                             ),
                           ),
                         ],
@@ -963,24 +957,17 @@ class HeroCard extends StatelessWidget {
                     ),
                     const SizedBox(width: Space.l),
                     Container(
-                      width: 60,
-                      height: 60,
+                      width: 44,
+                      height: 44,
                       decoration: BoxDecoration(
-                        color: Palette.red,
+                        color: Theme.of(context).colorScheme.onSurface,
                         shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Palette.black.withValues(alpha: 0.18),
-                            blurRadius: 10,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
                       ),
                       child: Center(
                         child: HeroIcon(
                           icon,
-                          size: Sizes.iconBig,
-                          color: Palette.white,
+                          size: 22,
+                          color: Theme.of(context).colorScheme.surface,
                         ),
                       ),
                     ),

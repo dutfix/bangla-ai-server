@@ -466,8 +466,16 @@ String? chatPhoto(Uint8List bytes) {
   final long = im.width > im.height ? im.width : im.height;
   if (long > 1280) {
     im = im.width >= im.height
-        ? img.copyResize(im, width: 1280, interpolation: img.Interpolation.average)
-        : img.copyResize(im, height: 1280, interpolation: img.Interpolation.average);
+        ? img.copyResize(
+            im,
+            width: 1280,
+            interpolation: img.Interpolation.average,
+          )
+        : img.copyResize(
+            im,
+            height: 1280,
+            interpolation: img.Interpolation.average,
+          );
   }
   var q = 82;
   var out = img.encodeJpg(im, quality: q);

@@ -4,6 +4,8 @@ import 'package:omni_voice_call/l10n/l10n.dart';
 import 'package:omni_voice_call/main.dart';
 import 'package:omni_voice_call/models/chat.dart';
 
+import 'package:omni_voice_call/theme/tokens.dart';
+
 import 'support/rig.dart';
 
 void main() {
@@ -75,7 +77,7 @@ void main() {
       );
       final user = tester.getRect(find.text('হাই'));
       final reply = tester.getRect(find.text('হ্যালো!'));
-      final column = list.width.clamp(0, 760.0);
+      final column = list.width.clamp(0, Layout.maxWidthPage);
       final colLeft = list.left + (list.width - column) / 2;
       final colRight = colLeft + column;
       // Short user text: right edge near the column's right edge.

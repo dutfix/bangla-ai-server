@@ -191,7 +191,9 @@ class SyncService extends ChangeNotifier {
       final keyRes = await account!.api('GET', '/v1/push/key');
       final key = '${keyRes['publicKey'] ?? ''}';
       if (key.isEmpty) return false;
-      final sub = ask ? await push.pushSubscribe(key) : await push.pushCurrent();
+      final sub = ask
+          ? await push.pushSubscribe(key)
+          : await push.pushCurrent();
       if (sub == null) return false;
       await _postPush('/v1/push/subscribe', {'subscription': sub});
       pushOn = true;

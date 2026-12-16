@@ -100,24 +100,25 @@ class MarkdownView extends StatelessWidget {
     final s = theme.colorScheme;
     final t = theme.textTheme;
     final dark = AppColors.of(context).dark;
-    final body = t.bodyLarge!.copyWith(color: s.onSurface);
+    // Replies are set in the book serif, like a page.
+    final body = AppText.reply.copyWith(color: s.onSurface);
     return MarkdownStyleSheet(
       p: body,
       pPadding: EdgeInsets.zero,
       a: body.copyWith(
-        color: dark ? Palette.green : Palette.link,
+        color: s.onSurface,
         decoration: TextDecoration.underline,
-        decorationColor: dark ? Palette.green : Palette.link,
+        decorationColor: s.onSurfaceVariant,
       ),
       strong: const TextStyle(
-        fontWeight: FontWeight.w700,
-        fontVariations: [FontVariation.weight(700)],
+        fontWeight: FontWeight.w600,
+        fontVariations: [FontVariation.weight(600)],
       ),
       em: const TextStyle(fontStyle: FontStyle.italic),
       del: const TextStyle(decoration: TextDecoration.lineThrough),
-      h1: t.headlineSmall,
-      h2: t.titleLarge,
-      h3: t.titleMedium,
+      h1: serif(22, 30, 600, spacing: -0.2).copyWith(color: s.onSurface),
+      h2: serif(19, 27, 600).copyWith(color: s.onSurface),
+      h3: serif(17, 25, 600).copyWith(color: s.onSurface),
       h4: t.titleSmall,
       h5: t.titleSmall,
       h6: t.titleSmall,
@@ -125,16 +126,16 @@ class MarkdownView extends StatelessWidget {
       h2Padding: const EdgeInsets.only(top: 6),
       h3Padding: const EdgeInsets.only(top: 4),
       code: AppText.code.copyWith(
-        color: s.onSurface,
+        color: dark ? const Color(0xFFE59A80) : const Color(0xFFA0442B),
         backgroundColor: s.surfaceContainerHigh,
-        fontSize: 14,
+        fontSize: 13.5,
       ),
       codeblockPadding: EdgeInsets.zero,
       codeblockDecoration: const BoxDecoration(),
       blockquote: body.copyWith(color: s.onSurfaceVariant),
       blockquotePadding: const EdgeInsets.fromLTRB(14, 4, 8, 4),
       blockquoteDecoration: BoxDecoration(
-        border: Border(left: BorderSide(color: s.primary, width: 3)),
+        border: Border(left: BorderSide(color: s.outline, width: 3)),
       ),
       listBullet: body,
       listIndent: 22,
@@ -349,8 +350,8 @@ class _CodeBlockState extends State<CodeBlock> {
       child: Container(
         width: double.infinity,
         decoration: BoxDecoration(
-          color: dark ? s.surfaceContainerLowest : s.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(Radii.tile),
+          color: dark ? const Color(0xFF1A1918) : Tone.paper2,
+          borderRadius: BorderRadius.circular(Radii.button),
           border: Border.all(color: s.outlineVariant),
         ),
         clipBehavior: Clip.antiAlias,
@@ -358,7 +359,6 @@ class _CodeBlockState extends State<CodeBlock> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Container(
-              color: s.surfaceContainerHigh,
               padding: const EdgeInsets.only(left: 14, right: 4),
               child: Row(
                 children: [
@@ -422,12 +422,12 @@ class CodeColors {
   final Color keyword, string, comment, number, title, type;
 
   static CodeColors of(ColorScheme s, bool dark) => CodeColors(
-    keyword: dark ? Palette.green : Palette.greenDeep,
-    string: Palette.success,
+    keyword: dark ? const Color(0xFFCC99CD) : const Color(0xFF8A3FA0),
+    string: dark ? const Color(0xFF9CC48A) : const Color(0xFF2F7A3E),
     comment: s.onSurfaceVariant,
-    number: dark ? Accent.amber : Palette.warning,
-    title: Palette.red,
-    type: dark ? Palette.greenLight : Palette.link,
+    number: dark ? const Color(0xFFE5A36B) : const Color(0xFFA35A12),
+    title: dark ? const Color(0xFF7FB2E5) : const Color(0xFF2560A8),
+    type: dark ? const Color(0xFFE5C07B) : const Color(0xFF8B6914),
   );
 
   TextStyle? styleFor(String? cls) {

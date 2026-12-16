@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'hero_icons.dart';
 import 'tokens.dart';
 
 /// Colours the design system gives per theme that are not Material roles.
@@ -27,22 +28,22 @@ class AppColors extends ThemeExtension<AppColors> {
 
   static const light = AppColors(
     dark: false,
-    buttonPrimaryBg: Palette.green,
-    buttonPrimaryText: Palette.white,
-    buttonOutlineBorder: Palette.green,
-    chipSelectedBg: Palette.green,
-    chipSelectedText: Palette.white,
-    surfaceVariant: Palette.bg3,
+    buttonPrimaryBg: Tone.text,
+    buttonPrimaryText: Tone.paper,
+    buttonOutlineBorder: Tone.hairline2,
+    chipSelectedBg: Tone.text,
+    chipSelectedText: Tone.paper,
+    surfaceVariant: Tone.sand,
   );
 
   static const darkColors = AppColors(
     dark: true,
-    buttonPrimaryBg: Palette.greenBright,
-    buttonPrimaryText: Accent.onGreenDark,
-    buttonOutlineBorder: Color(0xFF365246),
-    chipSelectedBg: Palette.greenBright,
-    chipSelectedText: Accent.onGreenDark,
-    surfaceVariant: Accent.darkCard2,
+    buttonPrimaryBg: Tone.nightText,
+    buttonPrimaryText: Tone.text,
+    buttonOutlineBorder: Tone.nightLine2,
+    chipSelectedBg: Tone.nightText,
+    chipSelectedText: Tone.text,
+    surfaceVariant: Tone.night4,
   );
 
   static AppColors of(BuildContext context) =>
@@ -56,34 +57,34 @@ class AppColors extends ThemeExtension<AppColors> {
       t < 0.5 || other is! AppColors ? this : other;
 }
 
-/// 2.4 Material 3 colour roles.
+/// Material 3 colour roles: warm paper (light) and warm charcoal (dark).
 const lightScheme = ColorScheme(
   brightness: Brightness.light,
-  primary: Palette.green,
+  primary: Tone.clay,
   onPrimary: Color(0xFFFFFFFF),
-  primaryContainer: Palette.greenExtraLight,
-  onPrimaryContainer: Color(0xFF002117),
-  secondary: Palette.red,
+  primaryContainer: Tone.paper3,
+  onPrimaryContainer: Tone.text,
+  secondary: Tone.clayBright,
   onSecondary: Color(0xFFFFFFFF),
-  secondaryContainer: Color(0xFFFFE4E7),
-  onSecondaryContainer: Color(0xFF410008),
-  tertiary: Palette.success,
+  secondaryContainer: Tone.clayTint,
+  onSecondaryContainer: Color(0xFF4A2414),
+  tertiary: Tone.success,
   onTertiary: Color(0xFFFFFFFF),
-  error: Palette.error,
+  error: Tone.danger,
   onError: Color(0xFFFFFFFF),
-  surface: Color(0xFFFFFFFF),
-  onSurface: Color(0xFF0B1511),
-  onSurfaceVariant: Palette.text2,
+  surface: Tone.paper,
+  onSurface: Tone.text,
+  onSurfaceVariant: Tone.text3,
   surfaceContainerLowest: Color(0xFFFFFFFF),
-  surfaceContainerLow: Palette.bg2,
+  surfaceContainerLow: Tone.paper2,
   surfaceContainer: Color(0xFFFFFFFF),
-  surfaceContainerHigh: Palette.chip,
-  surfaceContainerHighest: Palette.bg3,
-  inverseSurface: Palette.ink,
-  onInverseSurface: Color(0xFFFFFFFF),
-  inversePrimary: Palette.greenBright,
-  outline: Color(0xFFC3D0CA),
-  outlineVariant: Palette.stroke,
+  surfaceContainerHigh: Tone.paper3,
+  surfaceContainerHighest: Tone.sand,
+  inverseSurface: Tone.text,
+  onInverseSurface: Tone.paper,
+  inversePrimary: Tone.clayBright,
+  outline: Tone.hairline2,
+  outlineVariant: Tone.hairline,
   surfaceTint: Color(0x00000000),
   shadow: Color(0xFF000000),
   scrim: Color(0xFF000000),
@@ -91,37 +92,38 @@ const lightScheme = ColorScheme(
 
 const darkScheme = ColorScheme(
   brightness: Brightness.dark,
-  primary: Palette.greenBright,
-  onPrimary: Accent.onGreenDark,
-  primaryContainer: Color(0xFF0B3D2C),
-  onPrimaryContainer: Palette.greenExtraLight,
-  secondary: Palette.redLight,
-  onSecondary: Color(0xFF3B0008),
-  secondaryContainer: Color(0xFF5C0F19),
-  onSecondaryContainer: Color(0xFFFFDADF),
-  tertiary: Color(0xFF3FD6A4),
-  onTertiary: Accent.onGreenDark,
-  error: Color(0xFFFF7A7A),
+  primary: Tone.clayBright,
+  onPrimary: Color(0xFFFFFFFF),
+  primaryContainer: Tone.nightBubble,
+  onPrimaryContainer: Tone.nightText,
+  secondary: Tone.clayBright,
+  onSecondary: Color(0xFFFFFFFF),
+  secondaryContainer: Tone.clayNightTint,
+  onSecondaryContainer: Color(0xFFF5D9CC),
+  tertiary: Color(0xFF6FBF8A),
+  onTertiary: Color(0xFF0B1F12),
+  error: Tone.dangerBright,
   onError: Color(0xFF2B0000),
-  surface: Accent.darkBg,
-  onSurface: Color(0xFFF1F6F3),
-  onSurfaceVariant: Color(0xFFA5B7AE),
-  surfaceContainerLowest: Color(0xFF040C09),
-  surfaceContainerLow: Color(0xFF0C1913),
-  surfaceContainer: Accent.darkCard,
-  surfaceContainerHigh: Accent.darkCard2,
-  surfaceContainerHighest: Color(0xFF21362C),
-  inverseSurface: Color(0xFFFFFFFF),
-  onInverseSurface: Palette.ink,
-  inversePrimary: Palette.green,
-  outline: Color(0xFF365246),
-  outlineVariant: Color(0xFF1F3329),
+  surface: Tone.night,
+  onSurface: Tone.nightText,
+  onSurfaceVariant: Tone.nightText3,
+  surfaceContainerLowest: Tone.night2,
+  surfaceContainerLow: Tone.night2,
+  surfaceContainer: Tone.night3,
+  surfaceContainerHigh: Tone.night4,
+  surfaceContainerHighest: Color(0xFF45443F),
+  inverseSurface: Tone.nightText,
+  onInverseSurface: Tone.text,
+  inversePrimary: Tone.clay,
+  outline: Tone.nightLine2,
+  outlineVariant: Tone.nightLine,
   surfaceTint: Color(0x00000000),
   shadow: Color(0xFF000000),
   scrim: Color(0xFF000000),
 );
 
-/// DM Sans at a weight, set through the variable font's weight axis.
+/// The interface sans at a weight, set through the variable font's weight
+/// axis. Bangla falls back to Noto Sans Bengali at the same weight.
 TextStyle dm(double size, double height, int weight, {double? spacing}) =>
     TextStyle(
       fontFamily: Fonts.body,
@@ -133,44 +135,49 @@ TextStyle dm(double size, double height, int weight, {double? spacing}) =>
       letterSpacing: spacing ?? 0,
     );
 
-/// Anton for display titles. Bangla falls back to Noto Sans Bengali, made
-/// bold and narrow through its weight and width axes so it sits close to
-/// Anton's heavy condensed look (Anton itself has no axes and ignores them).
-TextStyle anton(double size, double height, double spacing) => TextStyle(
-  fontFamily: Fonts.display,
-  fontFamilyFallback: Fonts.fallback,
-  fontSize: size,
-  height: height / size,
-  fontWeight: FontWeight.w400,
-  fontVariations: const [FontVariation.weight(750), FontVariation.width(80)],
-  letterSpacing: spacing,
-);
+/// The book serif (replies, greetings, page titles). Bangla falls back to
+/// Noto Serif Bengali, which pairs with it.
+TextStyle serif(double size, double height, int weight, {double? spacing}) =>
+    TextStyle(
+      fontFamily: Fonts.serif,
+      fontFamilyFallback: Fonts.serifFallback,
+      fontSize: size,
+      height: height / size,
+      fontWeight: FontWeight.values[(weight ~/ 100) - 1],
+      fontVariations: [FontVariation.weight(weight.toDouble())],
+      letterSpacing: spacing ?? 0,
+    );
 
-/// 3. Type scale.
+/// Kept for old call sites: display titles are the serif now.
+TextStyle anton(double size, double height, double spacing) =>
+    serif(size, height, 400, spacing: spacing);
+
+/// Type scale.
 final appTextTheme = TextTheme(
-  displaySmall: anton(34, 40, 0.3),
-  headlineLarge: anton(21, 27, 0.4), // page titles, ALWAYS uppercase
-  headlineSmall: dm(22, 28, 700),
-  titleLarge: dm(20, 26, 600),
-  titleMedium: dm(16, 22, 600),
-  titleSmall: dm(14, 20, 600),
-  // Body lines are a little taller than FLARECAP's 23/20/16 because Bangla
-  // letters carry marks above and below the line.
-  bodyLarge: dm(16, 25, 400),
-  bodyMedium: dm(14, 21, 400),
+  displaySmall: serif(32, 40, 400, spacing: -0.3), // greeting
+  headlineLarge: serif(24, 30, 500, spacing: -0.2), // page titles
+  headlineSmall: serif(22, 28, 500),
+  titleLarge: dm(18, 24, 600),
+  titleMedium: dm(15, 21, 500),
+  titleSmall: dm(14, 20, 500),
+  bodyLarge: dm(16, 24, 400),
+  bodyMedium: dm(14, 20, 400),
   bodySmall: dm(12, 17, 400),
   labelLarge: dm(14, 18, 500),
   labelMedium: dm(12, 16, 500),
   labelSmall: dm(11, 14, 500),
 );
 
-/// Extra named styles from the type scale.
+/// Extra named styles.
 abstract final class AppText {
-  static final sectionTitle = dm(12, 18, 500, spacing: 1.2);
-  static final buttonPrimary = dm(16, 22, 500);
+  static final sectionTitle = dm(12, 16, 500, spacing: 0.1);
+  static final buttonPrimary = dm(15, 20, 500);
   static final buttonOutline = dm(14, 20, 500);
   static final pill = dm(11, 14, 600);
   static final navLabel = dm(12, 16, 400);
+
+  /// Assistant replies: the serif at a reading size.
+  static final reply = serif(16.5, 27, 400);
   static const code = TextStyle(
     fontFamily: Fonts.mono,
     fontFamilyFallback: Fonts.fallback,
@@ -239,13 +246,21 @@ ThemeData buildTheme(Brightness brightness, {bool bangla = false}) {
     scaffoldBackgroundColor: s.surface,
     canvasColor: s.surface,
     dividerColor: s.outlineVariant,
-    splashFactory: InkRipple.splashFactory,
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: s.onSurface.withValues(alpha: 0.06),
+    hoverColor: s.onSurface.withValues(alpha: 0.04),
+    focusColor: s.onSurface.withValues(alpha: 0.06),
     extensions: [app],
     iconTheme: IconThemeData(color: s.onSurface, size: Sizes.icon),
     dividerTheme: DividerThemeData(
       color: s.outlineVariant,
       thickness: 1,
       space: 1,
+    ),
+    actionIconTheme: ActionIconThemeData(
+      backButtonIconBuilder: (_) => const HeroIcon(HeroIcons.arrowLeft),
+      closeButtonIconBuilder: (_) => const HeroIcon(HeroIcons.xMark),
+      drawerButtonIconBuilder: (_) => const HeroIcon(HeroCustom.menu),
     ),
     appBarTheme: AppBarTheme(
       backgroundColor: s.surface,
@@ -278,7 +293,7 @@ ThemeData buildTheme(Brightness brightness, {bool bangla = false}) {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: s.primary,
+        foregroundColor: s.onSurface,
         textStyle: text.labelLarge,
         shape: r(Radii.button),
       ),
@@ -293,20 +308,22 @@ ThemeData buildTheme(Brightness brightness, {bool bangla = false}) {
     inputDecorationTheme: InputDecorationTheme(
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(Radii.xs),
-        borderSide: BorderSide(color: s.outline),
+        borderSide: BorderSide(color: s.outlineVariant),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(Radii.xs),
-        borderSide: BorderSide(color: s.outline),
+        borderSide: BorderSide(color: s.outlineVariant),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(Radii.xs),
-        borderSide: BorderSide(color: s.primary, width: 2),
+        borderSide: BorderSide(color: dark ? Tone.nightText3 : Tone.text4),
       ),
       hintStyle: text.bodyLarge?.copyWith(color: s.onSurfaceVariant),
       helperStyle: text.bodySmall?.copyWith(color: s.onSurfaceVariant),
       helperMaxLines: 4,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      filled: true,
+      fillColor: dark ? Tone.night3 : Colors.white,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
     ),
     textSelectionTheme: TextSelectionThemeData(
       cursorColor: s.primary,
@@ -315,18 +332,21 @@ ThemeData buildTheme(Brightness brightness, {bool bangla = false}) {
     ),
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith(
-        (st) => st.contains(WidgetState.selected) ? Palette.white : s.outline,
+        (st) => st.contains(WidgetState.selected) || !dark
+            ? Palette.white
+            : Tone.nightText2,
       ),
       trackColor: WidgetStateProperty.resolveWith(
         (st) => st.contains(WidgetState.selected)
-            ? s.primary
-            : s.surfaceContainerHighest,
+            ? Tone.link
+            : (dark ? Tone.night4 : Tone.hairline2),
       ),
       trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
     ),
     sliderTheme: SliderThemeData(
       activeTrackColor: s.primary,
       thumbColor: s.primary,
+      overlayColor: Colors.transparent,
       inactiveTrackColor: s.surfaceContainerHighest,
       valueIndicatorTextStyle: text.labelLarge?.copyWith(color: s.onPrimary),
     ),
@@ -352,6 +372,24 @@ ThemeData buildTheme(Brightness brightness, {bool bangla = false}) {
         borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.hero)),
       ),
     ),
+    listTileTheme: ListTileThemeData(
+      shape: r(Radii.tile),
+      iconColor: s.onSurfaceVariant,
+      dense: true,
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: s.surface,
+      side: BorderSide(color: s.outlineVariant),
+      shape: r(Radii.tile),
+      labelStyle: text.labelLarge,
+    ),
+    checkboxTheme: CheckboxThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+      fillColor: WidgetStateProperty.resolveWith(
+        (st) => st.contains(WidgetState.selected) ? s.onSurface : null,
+      ),
+      checkColor: WidgetStatePropertyAll(s.surface),
+    ),
     drawerTheme: DrawerThemeData(
       backgroundColor: s.surfaceContainerLow,
       surfaceTintColor: Colors.transparent,
@@ -361,7 +399,7 @@ ThemeData buildTheme(Brightness brightness, {bool bangla = false}) {
     snackBarTheme: SnackBarThemeData(
       backgroundColor: s.inverseSurface,
       contentTextStyle: text.bodyMedium?.copyWith(color: s.onInverseSurface),
-      actionTextColor: dark ? Palette.green : Palette.greenBright,
+      actionTextColor: dark ? Tone.clay : Tone.clayBright,
       behavior: SnackBarBehavior.floating,
       shape: r(Radii.button),
     ),
@@ -375,11 +413,14 @@ ThemeData buildTheme(Brightness brightness, {bool bangla = false}) {
     popupMenuTheme: PopupMenuThemeData(
       color: s.surfaceContainer,
       surfaceTintColor: Colors.transparent,
+      elevation: 6,
+      shadowColor: Colors.black.withValues(alpha: 0.25),
+      menuPadding: const EdgeInsets.all(6),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(Radii.tile),
+        borderRadius: BorderRadius.circular(Radii.toolTile),
         side: BorderSide(color: s.outlineVariant),
       ),
-      textStyle: text.bodyLarge,
+      textStyle: text.bodyMedium,
     ),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {

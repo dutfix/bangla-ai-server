@@ -59,9 +59,9 @@ class _CardShell extends StatelessWidget {
     return ConstrainedBox(
       constraints: BoxConstraints(maxWidth: maxWidth),
       child: Material(
-        color: s.surfaceContainerLow,
+        color: s.surfaceContainer,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(Radii.card),
           side: BorderSide(color: s.outlineVariant),
         ),
         clipBehavior: Clip.antiAlias,
@@ -86,7 +86,8 @@ class ImageCard extends StatelessWidget {
       maxWidth: 300,
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => ImageViewer(url: url, prompt: '${card['prompt'] ?? ''}'),
+          builder: (_) =>
+              ImageViewer(url: url, prompt: '${card['prompt'] ?? ''}'),
         ),
       ),
       child: AspectRatio(
@@ -126,10 +127,8 @@ class ImageViewer extends StatelessWidget {
           IconButton(
             tooltip: tr(context, 'ডাউনলোড', 'Download'),
             icon: const HeroIcon(HeroIcons.arrowDownTray, color: Colors.white),
-            onPressed: () => launchUrl(
-              Uri.parse(url),
-              mode: LaunchMode.externalApplication,
-            ),
+            onPressed: () =>
+                launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
           ),
         ],
       ),
@@ -173,17 +172,19 @@ class ArtifactCard extends StatelessWidget {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
+            // Artifact tile: a paper-coloured square with a line icon.
             Container(
-              width: 44,
-              height: 52,
+              width: 48,
+              height: 48,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: page ? Palette.red.withValues(alpha: 0.12) : s.primaryContainer,
-                borderRadius: BorderRadius.circular(10),
+                color: s.surfaceContainerLow,
+                borderRadius: BorderRadius.circular(Radii.xs),
+                border: Border.all(color: s.outlineVariant),
               ),
               child: HeroIcon(
                 page ? HeroIcons.globeAlt : HeroIcons.documentText,
-                color: page ? Palette.red : s.primary,
+                color: s.onSurfaceVariant,
               ),
             ),
             const SizedBox(width: 12),
@@ -199,13 +200,27 @@ class ArtifactCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    page ? tr(context, 'ওয়েব পেজ', 'Web page') : tr(context, 'ডকুমেন্ট', 'Document'),
+                    page
+                        ? tr(
+                            context,
+                            'ওয়েব পেজ · খুলতে চাপুন',
+                            'Web page · Tap to open',
+                          )
+                        : tr(
+                            context,
+                            'ডকুমেন্ট · খুলতে চাপুন',
+                            'Document · Tap to open',
+                          ),
                     style: t.bodySmall?.copyWith(color: s.onSurfaceVariant),
                   ),
                 ],
               ),
             ),
-            HeroIcon(HeroIcons.chevronRight, size: 18, color: s.onSurfaceVariant),
+            HeroIcon(
+              HeroIcons.chevronRight,
+              size: 18,
+              color: s.onSurfaceVariant,
+            ),
           ],
         ),
       ),
@@ -226,7 +241,8 @@ void openArtifact(
   final kind = n?.kind ?? '${fallback?['kind'] ?? 'document'}';
   Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) => ArtifactScreen(title: title, content: content, kind: kind),
+      builder: (_) =>
+          ArtifactScreen(title: title, content: content, kind: kind),
     ),
   );
 }
@@ -265,7 +281,11 @@ class _ArtifactScreenState extends State<ArtifactScreen> {
       _link = '${j['url']}';
       return _link;
     } catch (e) {
-      if (mounted) showSnack(context, tr(context, 'লিংক তৈরি হয়নি: $e', 'Could not make a link: $e'));
+      if (mounted)
+        showSnack(
+          context,
+          tr(context, 'লিংক তৈরি হয়নি: $e', 'Could not make a link: $e'),
+        );
       return null;
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -282,7 +302,11 @@ class _ArtifactScreenState extends State<ArtifactScreen> {
     final l = await _makeLink();
     if (l == null || !mounted) return;
     await Clipboard.setData(ClipboardData(text: l));
-    if (mounted) showSnack(context, tr(context, 'শেয়ার লিংক কপি হয়েছে', 'Share link copied'));
+    if (mounted)
+      showSnack(
+        context,
+        tr(context, 'শেয়ার লিংক কপি হয়েছে', 'Share link copied'),
+      );
   }
 
   Future<void> _copy() async {
@@ -306,7 +330,11 @@ class _ArtifactScreenState extends State<ArtifactScreen> {
             key: const ValueKey('artifact-share'),
             tooltip: tr(context, 'শেয়ার', 'Share'),
             icon: _busy
-                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
                 : const HeroIcon(HeroIcons.link),
             onPressed: _busy ? null : _share,
           ),
@@ -326,13 +354,23 @@ class _ArtifactScreenState extends State<ArtifactScreen> {
                           width: 72,
                           height: 72,
                           decoration: BoxDecoration(
-                            color: Palette.red.withValues(alpha: 0.12),
+                            color: s.surfaceContainerHigh,
                             borderRadius: BorderRadius.circular(20),
                           ),
-                          child: const Center(child: HeroIcon(HeroIcons.globeAlt, color: Palette.red, size: 34)),
+                          child: Center(
+                            child: HeroIcon(
+                              HeroIcons.globeAlt,
+                              color: s.onSurfaceVariant,
+                              size: 34,
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 16),
-                        Text(widget.title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
+                        Text(
+                          widget.title,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.titleLarge,
+                        ),
                         const SizedBox(height: 24),
                         PrimaryButton(
                           label: tr(context, 'পেজটি খুলুন', 'Open the page'),
@@ -352,7 +390,11 @@ class _ArtifactScreenState extends State<ArtifactScreen> {
                     child: _page
                         ? SelectableText(
                             widget.content,
-                            style: TextStyle(fontFamily: 'monospace', fontSize: 13, color: s.onSurface),
+                            style: TextStyle(
+                              fontFamily: 'monospace',
+                              fontSize: 13,
+                              color: s.onSurface,
+                            ),
                           )
                         : MarkdownView(data: widget.content, selectable: true),
                   ),
@@ -386,10 +428,13 @@ class _ApprovalCardState extends State<ApprovalCard> {
     }
     setState(() => _busy = true);
     try {
-      final j = await acc.api('POST', '/v1/apps/actions/${widget.card['id']}', {'decision': decision});
+      final j = await acc.api('POST', '/v1/apps/actions/${widget.card['id']}', {
+        'decision': decision,
+      });
       final a = (j['action'] as Map).cast<String, dynamic>();
       widget.card['status'] = a['status'];
-      if ((a['error'] as String? ?? '').isNotEmpty) widget.card['error'] = a['error'];
+      if ((a['error'] as String? ?? '').isNotEmpty)
+        widget.card['error'] = a['error'];
       ChatCards.services?.chat.store.changed(ChatCards.services!.chat.current!);
     } catch (e) {
       if (mounted) showSnack(context, '$e');
@@ -416,15 +461,23 @@ class _ApprovalCardState extends State<ApprovalCard> {
             Row(
               children: [
                 HeroIcon(
-                  '${c['app']}'.contains('Calendar') ? HeroIcons.clock : HeroIcons.envelope,
+                  '${c['app']}'.contains('Calendar')
+                      ? HeroIcons.clock
+                      : HeroIcons.envelope,
                   size: 18,
                   color: s.primary,
                 ),
                 const SizedBox(width: 6),
                 Expanded(
-                  child: Text('${c['title'] ?? ''}', style: t.labelLarge?.copyWith(color: s.primary)),
+                  child: Text(
+                    '${c['title'] ?? ''}',
+                    style: t.labelLarge?.copyWith(color: s.primary),
+                  ),
                 ),
-                Text('${c['app'] ?? ''}', style: t.labelSmall?.copyWith(color: s.onSurfaceVariant)),
+                Text(
+                  '${c['app'] ?? ''}',
+                  style: t.labelSmall?.copyWith(color: s.onSurfaceVariant),
+                ),
               ],
             ),
             if ('${c['headline'] ?? ''}'.isNotEmpty) ...[
@@ -436,10 +489,15 @@ class _ApprovalCardState extends State<ApprovalCard> {
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text.rich(
-                  TextSpan(children: [
-                    TextSpan(text: '${f['label']}: ', style: t.bodySmall?.copyWith(color: s.onSurfaceVariant)),
-                    TextSpan(text: '${f['value']}', style: t.bodySmall),
-                  ]),
+                  TextSpan(
+                    children: [
+                      TextSpan(
+                        text: '${f['label']}: ',
+                        style: t.bodySmall?.copyWith(color: s.onSurfaceVariant),
+                      ),
+                      TextSpan(text: '${f['value']}', style: t.bodySmall),
+                    ],
+                  ),
                 ),
               ),
             if (content.isNotEmpty) ...[
@@ -447,8 +505,16 @@ class _ApprovalCardState extends State<ApprovalCard> {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: s.surface, borderRadius: BorderRadius.circular(12)),
-                child: Text(content, maxLines: 12, overflow: TextOverflow.ellipsis, style: t.bodyMedium),
+                decoration: BoxDecoration(
+                  color: s.surface,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  content,
+                  maxLines: 12,
+                  overflow: TextOverflow.ellipsis,
+                  style: t.bodyMedium,
+                ),
               ),
             ],
             const SizedBox(height: 12),
@@ -477,22 +543,27 @@ class _ApprovalCardState extends State<ApprovalCard> {
               Row(
                 children: [
                   HeroIcon(
-                    status == 'done' ? HeroIcons.checkCircle : HeroIcons.xCircle,
+                    status == 'done'
+                        ? HeroIcons.checkCircle
+                        : HeroIcons.xCircle,
                     size: 18,
-                    color: status == 'done' ? Palette.success : s.onSurfaceVariant,
+                    color: status == 'done'
+                        ? Palette.success
+                        : s.onSurfaceVariant,
                   ),
                   const SizedBox(width: 6),
                   Expanded(
-                    child: Text(
-                      switch (status) {
-                        'done' => tr(context, 'সম্পন্ন হয়েছে', 'Done'),
-                        'declined' => tr(context, 'বাতিল করা হয়েছে', 'Declined'),
-                        'expired' => tr(context, 'মেয়াদ শেষ', 'Expired'),
-                        'failed' => tr(context, 'হয়নি: ${widget.card['error'] ?? ''}', 'Failed: ${widget.card['error'] ?? ''}'),
-                        _ => status,
-                      },
-                      style: t.labelMedium,
-                    ),
+                    child: Text(switch (status) {
+                      'done' => tr(context, 'সম্পন্ন হয়েছে', 'Done'),
+                      'declined' => tr(context, 'বাতিল করা হয়েছে', 'Declined'),
+                      'expired' => tr(context, 'মেয়াদ শেষ', 'Expired'),
+                      'failed' => tr(
+                        context,
+                        'হয়নি: ${widget.card['error'] ?? ''}',
+                        'Failed: ${widget.card['error'] ?? ''}',
+                      ),
+                      _ => status,
+                    }, style: t.labelMedium),
                   ),
                 ],
               ),
@@ -523,7 +594,11 @@ class _CodeRunCardState extends State<CodeRunCard> {
     final ok = widget.card['ok'] == true;
     final out = '${widget.card['stdout'] ?? ''}'.trim();
     final err = '${widget.card['error'] ?? ''}'.trim();
-    const mono = TextStyle(fontFamily: 'monospace', fontSize: 12.5, height: 1.4);
+    const mono = TextStyle(
+      fontFamily: 'monospace',
+      fontSize: 12.5,
+      height: 1.4,
+    );
     return _CardShell(
       maxWidth: 420,
       onTap: () => setState(() => _open = !_open),
@@ -534,7 +609,11 @@ class _CodeRunCardState extends State<CodeRunCard> {
           children: [
             Row(
               children: [
-                HeroIcon(HeroIcons.commandLine, size: 18, color: ok ? Palette.success : Palette.error),
+                HeroIcon(
+                  HeroIcons.commandLine,
+                  size: 18,
+                  color: ok ? Palette.success : Palette.error,
+                ),
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
@@ -542,7 +621,11 @@ class _CodeRunCardState extends State<CodeRunCard> {
                     style: t.labelLarge,
                   ),
                 ),
-                HeroIcon(_open ? HeroIcons.chevronUp : HeroIcons.chevronDown, size: 16, color: s.onSurfaceVariant),
+                HeroIcon(
+                  _open ? HeroIcons.chevronUp : HeroIcons.chevronDown,
+                  size: 16,
+                  color: s.onSurfaceVariant,
+                ),
               ],
             ),
             if (_open) ...[
@@ -550,8 +633,14 @@ class _CodeRunCardState extends State<CodeRunCard> {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: s.surface, borderRadius: BorderRadius.circular(10)),
-                child: SelectableText('${widget.card['code'] ?? ''}', style: mono),
+                decoration: BoxDecoration(
+                  color: s.surface,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: SelectableText(
+                  '${widget.card['code'] ?? ''}',
+                  style: mono,
+                ),
               ),
             ],
             if (out.isNotEmpty || err.isNotEmpty) ...[
@@ -559,11 +648,18 @@ class _CodeRunCardState extends State<CodeRunCard> {
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: const Color(0xFF0F1A14), borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F1A14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 child: SelectableText(
                   [out, if (err.isNotEmpty) err].join('\n'),
                   maxLines: _open ? null : 6,
-                  style: mono.copyWith(color: err.isNotEmpty && out.isEmpty ? const Color(0xFFFF8A8A) : const Color(0xFFD7F5E6)),
+                  style: mono.copyWith(
+                    color: err.isNotEmpty && out.isEmpty
+                        ? const Color(0xFFFF8A8A)
+                        : const Color(0xFFD7F5E6),
+                  ),
                 ),
               ),
             ],
